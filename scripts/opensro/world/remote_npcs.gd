@@ -16,15 +16,22 @@ func _ready() -> void:
 func spawn(row: Dictionary) -> void:
 	var id := int(row.get("gid", 0))
 	var ref := str(row.get("ref", 0))
-	if id == 0 or not _catalog.has(ref): return
+	if id == 0: return
+	var item: Dictionary = {}
+	var model: Node = null
+	if OpenSROAssets.is_mounted():
+		item = preload("res://scripts/opensro/assets/asset_catalog.gd").npc(int(ref))
+		if not item.is_empty(): model = OpenSROAssets.model(str(item.path))
+	else:
+		if not _catalog.has(ref): return
+		item = _catalog[ref]
+		var path := DIR + str(item["file"])
+		var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
+		if scene != null: model = scene.instantiate()
+	if model == null: return
 	remove(id)
-	var item: Dictionary = _catalog[ref]
-	var path := DIR + str(item["file"])
-	var scene := load(path) as PackedScene if ResourceLoader.exists(path) else null
-	if scene == null: return
 	var actor := Node3D.new()
 	add_child(actor)
-	var model := scene.instantiate()
 	model.scale = Vector3.ONE * OpenSROConstants.WORLD_TO_GODOT
 	actor.add_child(model)
 	var player := _find_animation(model)

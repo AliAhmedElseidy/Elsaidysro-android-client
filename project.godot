@@ -13,7 +13,7 @@ _custom_features="lite"
 [application]
 
 config/name="OpenSRO Android"
-config/version="0.5.0"
+config/version="0.6.0"
 run/main_scene="res://scenes/boot.tscn"
 run/main_loop_type="JobsroTree"
 config/quit_on_go_back=false
@@ -23,6 +23,8 @@ boot_splash/image="res://rc_assets/boot_splash.png"
 config/icon="res://rc_assets/app_256.png"
 
 [autoload]
+
+OpenSROAssets="*res://scripts/opensro/assets/asset_store.gd"
 
 Net="*res://scripts/net.gd"
 Bench="*res://scripts/bench.gd"

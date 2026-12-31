@@ -1,9 +1,9 @@
-extends SceneTree
+extends Node
 
 var failures := 0
 var loaded := false
 
-func _initialize() -> void:
+func _ready() -> void:
 	call_deferred("_run")
 
 func check(ok: bool, message: String) -> void:
@@ -20,21 +20,21 @@ func _run() -> void:
 	check(vitals.get("gid") == 1 and vitals.get("hp") == 10 and vitals.get("mp") == 20, "vitals")
 	check(not OpenSROCodec.decode_vitals(PackedByteArray([1,2])).get("ok",false), "truncated vitals")
 	var loader := OpenSRORegionLoader.new()
-	root.add_child(loader)
+	get_tree().root.add_child(loader)
 	loader.region_mesh_ready.connect(func(rid: int, node: Node3D, meta: Dictionary):
 		loaded = true
 		check(rid == 0x62a8, "correct region")
 		check(int(meta.get("vertices", 0)) == 9409, "terrain vertices")
 		check(int(meta.get("scenery", {}).get("placements", 0)) == 469, "native placements")
 		check(int(meta.get("scenery", {}).get("missing", -1)) == 0, "all scenery available")
-		root.add_child(node)
+		get_tree().root.add_child(node)
 		node.queue_free()
 	)
 	loader.region_load_failed.connect(func(_id: int, reason: String): check(false, reason))
 	loader.load_region(0x62a8)
 	check(loaded, "local region loaded")
 	var avatar := OpenSROEntityAvatar.new("Test", 1)
-	root.add_child(avatar)
+	get_tree().root.add_child(avatar)
 	check(avatar.set_model("CHAR_CH_MAN_ADVENTURER"), "native character loaded")
 	avatar.set_equipment([{"refObjId":395},{"refObjId":71}], "CHAR_CH_MAN_ADVENTURER")
 	check(avatar._equipment.size() == 2, "native armor and weapon")
@@ -51,6 +51,6 @@ func _run() -> void:
 		avatar._play_state()
 		check(avatar._last_clip == "walk", "walk transition")
 	avatar.queue_free()
-	await process_frame
+	await get_tree().process_frame
 	print("Jangan smoke test failures=", failures)
-	quit(1 if failures else 0)
+	get_tree().quit(1 if failures else 0)

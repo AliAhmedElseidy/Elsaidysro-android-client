@@ -75,6 +75,8 @@ var _game_hud: OpenSROGameHUD
 var _model_items: Array = []
 var _inventory: Array = []
 var _exp_percent := -1.0
+var _footsteps: AudioStreamPlayer3D
+var _step_delay := 0.0
 var _hud_layer: CanvasLayer
 var _banner_label: Label
 var _stats_label: Label
@@ -109,6 +111,11 @@ func configure(p_session: OpenSROSession, player_state: Dictionary, is_preview: 
 func _ready() -> void:
 	_build_environment()
 	_build_entities()
+	if OpenSROAssets.is_mounted():
+		_footsteps = AudioStreamPlayer3D.new()
+		_footsteps.stream = OpenSROAssets.audio("/assets/audio/sfx/prim/snd/player/mvwalkground.wav")
+		_footsteps.volume_db = -12.0
+		_player.add_child(_footsteps)
 	_npcs = OpenSRORemoteNPCs.new()
 	_npcs.origin_region = _region_id
 	add_child(_npcs)
@@ -263,12 +270,14 @@ func _on_region_ready(rid: int, node: Node3D, meta: Dictionary) -> void:
 	for c in _terrain_holder.get_children():
 		c.queue_free()
 	_terrain_holder.add_child(node)
-	_has_real_terrain = true
+	_has_real_terrain = not bool(meta.get("dungeon", false))
 	if not preview_mode and session != null and not _game_ready_sent:
 		_game_ready_sent = session.ws.send_game_ready() == OK
 	var path := "res://generated/jangan"
 	if rid != 0x61a8: path += "/regions/%04x" % rid
-	if _game_hud != null and ResourceLoader.exists(path + "/terrain.png"):
+	if _game_hud != null and meta.get("terrain_texture") is Texture2D:
+		_game_hud.set_terrain(meta.terrain_texture)
+	elif _game_hud != null and ResourceLoader.exists(path + "/terrain.png"):
 		_game_hud.set_terrain(load(path + "/terrain.png") as Texture2D)
 	_terrain_status = "Real v1.150 terrain %s (%d objs)" % [
 		OpenSROConstants.region_hex(rid), int(meta.get("object_count", 0))
@@ -442,6 +451,14 @@ func _process(delta: float) -> void:
 	if _has_real_terrain:
 		_sro_y = _region_loader.sample_height_sro(_region_id, _sro_x, _sro_z)
 	_player.is_moving = moving
+	if _footsteps != null:
+		_step_delay -= delta
+		if moving and _step_delay <= 0.0 and _footsteps.stream != null:
+			_footsteps.play()
+			_step_delay = 0.48
+		elif not moving:
+			_step_delay = 0.0
+			_footsteps.stop()
 	_sync_player_transform()
 	_update_camera_transform()
 	_hud_tick += delta
@@ -460,7 +477,7 @@ func _advance_position(dx: float, dz: float) -> void:
 			OpenSROConstants.sector_y(_region_id) + sz)
 		var path := "res://generated/jangan/regions/%04x/region.json" % next
 		if next == 0x61a8: path = "res://generated/jangan/region.json"
-		if FileAccess.file_exists(path):
+		if FileAccess.file_exists(path) or (OpenSROAssets.is_mounted() and not preload("res://scripts/opensro/assets/asset_catalog.gd").region_path(next).is_empty()):
 			_region_id = next
 			_sro_x = fposmod(x, OpenSROConstants.REGION_SIZE)
 			_sro_z = fposmod(z, OpenSROConstants.REGION_SIZE)

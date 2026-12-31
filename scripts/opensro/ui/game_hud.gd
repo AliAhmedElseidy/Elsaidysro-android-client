@@ -5,6 +5,9 @@ extends Control
 signal chat_submitted(text: String)
 
 const ART := "res://generated/jangan/ui/"
+const NATIVE_ART := "/assets/images/Media_extracted/interface/"
+const ART_GROUPS := {"pmi_":"playerminiinfo/", "int_":"inventory/", "mm_":"minimap/",
+	"main_":"mainpopup/", "chat_":"chattingwnd/"}
 const SCALE := 1.6
 var state: Dictionary = {}
 var _art: Dictionary = {}
@@ -28,7 +31,13 @@ func _ready() -> void:
 		"main_sysbutton_inventory","main_sysbutton_character","main_sysbutton_skill",
 		"chat_window"]:
 		var path := ART + str(key) + ".png"
-		if ResourceLoader.exists(path): _art[key] = load(path)
+		if OpenSROAssets.is_mounted():
+			for prefix: String in ART_GROUPS:
+				if str(key).begins_with(prefix):
+					var tex := OpenSROAssets.texture(NATIVE_ART + str(ART_GROUPS[prefix]) + str(key) + ".texture")
+					if tex != null: _art[key] = tex
+					break
+		elif ResourceLoader.exists(path): _art[key] = load(path)
 	_blocker = Control.new()
 	_blocker.mouse_filter = Control.MOUSE_FILTER_STOP
 	_blocker.visible = false

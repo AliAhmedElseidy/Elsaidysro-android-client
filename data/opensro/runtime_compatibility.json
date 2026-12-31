@@ -1,0 +1,29 @@
+{
+  "characters": {
+    "references": 60,
+    "available": 60,
+    "missing": []
+  },
+  "equipment": {
+    "references": 1088,
+    "available": 1088,
+    "missing": []
+  },
+  "npc_resources": {
+    "references": 373,
+    "available": 373,
+    "missing": []
+  },
+  "delivery": {
+    "packs": 173,
+    "loose_files": 1134,
+    "bytes": 1713741982,
+    "virtual_paths": 40850
+  },
+  "runtime_limits": [
+    "Outdoor sectors with terrain and outdoor object resources are supported.",
+    "Dungeon scenery is rendered; collision, portals, and special scene formats remain incomplete.",
+    "Raw effects, animation and audio files remain available through the asset store; full gameplay integration is incomplete.",
+    "The JOBSRO source tree does not contain a complete original runtime pack inventory."
+  ]
+}

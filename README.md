@@ -1,3 +1,7 @@
+# v0.6.0 runtime asset delivery (development)
+
+See [runtime assets and verification](docs/V060_RUNTIME_ASSETS.md). The v0.5.0 release remains available for rollback.
+
 # OpenSRO Android
 
 Godot 4.7.2 Android client for OpenSRO v1.150, Protocol 35, level cap 90.

@@ -90,6 +90,36 @@ func lookup_bundle_path(region_id: int) -> String:
 
 
 func load_region(region_id: int) -> void:
+	if OpenSROAssets.is_mounted():
+		var native := preload("res://scripts/opensro/world/native_region.gd")
+		var catalog := preload("res://scripts/opensro/assets/asset_catalog.gd")
+		var bundle: Variant = OpenSROAssets.read_json(catalog.region_path(region_id))
+		if bundle is Dictionary and bundle.has("dungeonBlocks"):
+			var root := Node3D.new()
+			root.name = "Dungeon_%04X" % region_id
+			var count: int = preload("res://scripts/opensro/world/dungeon_region.gd").build(root, bundle)
+			region_mesh_ready.emit(region_id, root, {"dungeon":true, "object_count":count})
+			return
+		if not bundle is Dictionary or not bundle.get("terrain") is Dictionary:
+			region_load_failed.emit(region_id, "Unsupported or missing native region")
+			return
+		var built := _build_terrain_node(region_id, bundle)
+		if built.node == null:
+			region_load_failed.emit(region_id, "Invalid terrain")
+			return
+		var tex: Texture2D = native.atlas(bundle)
+		var terrain: MeshInstance3D = built.node.get_node("TerrainMesh")
+		var mat := StandardMaterial3D.new()
+		mat.albedo_texture = tex
+		mat.roughness = 0.92
+		terrain.material_override = mat
+		var scenery := Node3D.new()
+		scenery.name = "NativeScenery"
+		built.node.add_child(scenery)
+		built.meta["scenery"] = native.scenery(scenery, bundle, region_id)
+		built.meta["terrain_texture"] = tex
+		region_mesh_ready.emit(region_id, built.node, built.meta)
+		return
 	var directory := "res://generated/jangan"
 	if region_id != 0x61a8:
 		directory += "/regions/%04x" % region_id

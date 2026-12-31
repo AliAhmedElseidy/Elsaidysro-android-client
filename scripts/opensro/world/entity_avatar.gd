@@ -26,6 +26,17 @@ func _init(display_name: String = "Player", level: int = 1, is_local: bool = tru
 	add_child(_label)
 
 func set_model(codename: String) -> bool:
+	if OpenSROAssets.is_mounted():
+		var catalog := preload("res://scripts/opensro/assets/asset_catalog.gd")
+		var model := OpenSROAssets.model(catalog.character(codename))
+		if model == null: return false
+		model.scale = Vector3.ONE * OpenSROConstants.WORLD_TO_GODOT
+		add_child(model)
+		_model = model
+		_body = _find_skeleton(model)
+		_animation = _find_animation(model)
+		_play_state()
+		return _body != null
 	var file := FileAccess.open(ROOT + "characters.json", FileAccess.READ)
 	if file == null: return false
 	var catalog: Variant = JSON.parse_string(file.get_as_text())
@@ -60,22 +71,32 @@ func set_equipment(items: Array, codename: String) -> void:
 	elif code.begins_with("CHAR_EU_WOMAN_"): body_key = "EU_W"
 	if body_key.is_empty(): return
 	var dir := ROOT + "equipment/"
-	if not FileAccess.file_exists(dir + "catalog.json"): return
-	var catalog: Variant = JSON.parse_string(FileAccess.get_file_as_string(dir + "catalog.json"))
+	var catalog: Variant = {}
+	if not OpenSROAssets.is_mounted():
+		if not FileAccess.file_exists(dir + "catalog.json"): return
+		catalog = JSON.parse_string(FileAccess.get_file_as_string(dir + "catalog.json"))
 	if not catalog is Dictionary: return
 	var base_children := _model.get_children()
 	var hidden: Dictionary = {}
 	var used: Dictionary = {}
 	for item: Variant in items:
 		if not item is Dictionary: continue
-		var entry: Variant = catalog.get(str(item.get("refObjId", 0)), {})
-		if not entry is Dictionary or not entry.has(body_key): continue
-		var body: Dictionary = entry[body_key]
-		var path := dir + str(body.get("file", ""))
-		if used.has(path) or not ResourceLoader.exists(path): continue
-		var scene := load(path) as PackedScene
-		if scene == null: continue
-		var part := scene.instantiate()
+		var body: Dictionary = {}
+		var part: Node = null
+		var path := ""
+		if OpenSROAssets.is_mounted():
+			body = preload("res://scripts/opensro/assets/asset_catalog.gd").equipment(int(item.get("refObjId",0)),body_key)
+			path = str(body.get("path",""))
+			if not path.is_empty() and not used.has(path): part = OpenSROAssets.model(path)
+		else:
+			var entry: Variant = catalog.get(str(item.get("refObjId", 0)), {})
+			if not entry is Dictionary or not entry.has(body_key): continue
+			body = entry[body_key]
+			path = dir + str(body.get("file", ""))
+			if not used.has(path) and ResourceLoader.exists(path):
+				var scene := load(path) as PackedScene
+				if scene != null: part = scene.instantiate()
+		if part == null: continue
 		_model.add_child(part)
 		var skeleton := _find_skeleton(part)
 		if skeleton == null:
