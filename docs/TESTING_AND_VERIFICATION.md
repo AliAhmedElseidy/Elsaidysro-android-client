@@ -22,3 +22,7 @@ The installed APK hash matched the published v0.6.0 hash. ADB captured the home 
 ## v0.6.0 follow-up
 
 The recovered release-associated revision is `ce82e95bc9e4317ed3a37fb30489a1d898344240`. Its manifest and recorded APK checksum match the installed artifact. Existing device logs record successful login, roster, select-start, handshake and server-confirmed entry in earlier sessions. No new account use was authorized or performed. The device disconnected before a live resolution check could complete. No 3D world screenshot was obtained. See [investigation](V060_DEVICE_INVESTIGATION.md) for source locations and evidence limits.
+
+## Authorized v0.6.0 live test
+
+The A16 ran the matching APK. Login, roster, selection, handshake and ENTER_WORLD passed. Screenshots show region 61A8 scenery and HUD. The avatar body was not discernible. Capture continued beyond 30 seconds after confirmation. Individual resource lookups and animation remain unverified. See [stage results](V060_DEVICE_INVESTIGATION.md#live-device-test).
