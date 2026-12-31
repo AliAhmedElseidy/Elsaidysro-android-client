@@ -14,3 +14,7 @@
 | ADB install -r on SM-A165F | Success, version code 6 | Physical installation only |
 
 Logs are local VPS evidence and may not be in Git. ADB package manager reported installation completed. The first manual installation failure was not reproduced and its cause is unknown. No authenticated game session, full device runtime test, sustained performance measurement or full asset-by-asset render test is recorded. No screenshot is claimed.
+
+## v0.6.0 device inspection
+
+The installed APK hash matched the published v0.6.0 hash. ADB captured the home screen, splash and lobby after 10 seconds. Godot initialized and server discovery returned HTTP 200. All 1,307 downloaded files matched the installed manifest. No authentication, live world entry or preview was tested. See [device investigation](V060_DEVICE_INVESTIGATION.md) for scope and evidence.
