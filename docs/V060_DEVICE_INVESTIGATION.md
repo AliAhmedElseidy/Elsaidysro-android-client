@@ -40,3 +40,58 @@ The legacy mount was deliberately disabled in the isolated OpenSRO adaptation. T
 ## Evidence retention
 
 Local inspection reports are under `D:\\opt\\opensro-android-client\\reports\\device-inspection` on the inspection host. They include the three screenshots, filtered logcat, installed manifest, file hashes and marker listing. The APK copy and full device inventory are not published in this repository.
+
+
+## Follow-up — source recovery and world-entry evidence
+
+### Source provenance
+
+Recovered Git commit `ce82e95bc9e4317ed3a37fb30489a1d898344240` (Implement OpenSRO runtime asset delivery and native resource loaders). This is the release-associated source revision. Its `releases/OpenSRO-Android-v0.6.0-debug.apk.sha256` matches the installed APK SHA-256 above. Its `opensro_asset_manifest.json` is byte-identical to the APK manifest (SHA-256 `69e6a528508c2c7d3dbd33801395e9380aff9a249dc732278b14ac7e9d15e370`). The compiled script identifiers and startup message agree with the revision. This supersedes the earlier statement that the matching source could not be recovered. No independent build attestation or export log tying every binary byte to this commit was available, so a reproducible-build identity remains unproven. The repository's current main is documentation-only and is not the release source. Build logs are described as VPS-local and are absent from the revision tree.
+
+### Verified source flow
+
+All line numbers below refer to the recovered commit. Arrows describe code paths. Labels in brackets describe observed evidence.
+
+```text
+project.godot -> scenes/boot.tscn -> asset_boot._ready / _start
+  -> _download -> OpenSROAssets.mount -> lobby
+     [lobby displayed; mount returned true on this path]
+  -> login_and_load_roster -> refresh_roster -> select_character
+     [historical login HTTP 200, roster contract v2, selection logged]
+  -> attempt_enter_world -> select-start -> admission / enter-world tickets
+  -> _on_ws_welcome -> send_enter_world -> _on_ws_enter_world_result
+     [historical select-start accepted, handshake, server confirmed twice]
+  -> world_entered -> main._on_world_entered -> _enter_3d_scene
+  -> world_scene._ready -> region_loader.load_region
+  -> catalog.region_path -> store.read_json -> terrain / scenery
+  -> _on_region_ready -> attach terrain -> send_game_ready
+  -> avatar.set_model -> store.model -> GLTFDocument.generate_scene
+     [rendered terrain and avatar not observed]
+```
+
+The avatar is initialized during world scene setup, before the region-ready callback. The diagram groups rendering work for readability. Offline preview calls `_enter_3d_scene` without server confirmation.
+
+### Asset implementation
+
+- `project.godot` declares the OpenSROAssets autoload. `scenes/boot.tscn` uses asset_boot.gd. In `scripts/opensro/assets/asset_boot.gd:21,64,97,133`, _ready loads the manifest, _start validates format/protocol and space, _download uses Paths.ready and Downloader._get_to with .part files, and _process mounts at line 157. Failure leaves the installer visible at lines 158–160. The lobby transition is at 162.
+- `scripts/opensro/assets/asset_paths.gd:4–13` maps loose and pack destinations and checks sizes and .ok markers. `scripts/boot/content6.gd:214–339` handles download and SHA-256 verification. Installed files were independently hashed in the earlier inspection.
+- `scripts/opensro/assets/asset_store.gd` Its `mount:17–55` reads each SROPACK2 header, validates version, lengths, offsets and duplicate keys, then indexes loose files. It returns false on invalid input. _key at 57–62 tries exact, .gz and .tex-to-.texture names. read_bytes at 67–80 opens the indexed file, seeks, decompresses gzip if needed and checks decoded length. Failure returns an empty byte array. read_json at 82–86 parses JSON. texture at 116–125 decodes NTX or PNG. model at 128–170 converts embedded NTX textures and calls GLTFDocument.append_from_buffer and generate_scene. A mounted index alone cannot prove successful model or texture rendering.
+- `scripts/opensro/assets/asset_catalog.gd:9–57` resolves character, equipment, NPC and region paths. `scripts/opensro/world/region_loader.gd:92–121` reads the region bundle, constructs terrain and scenery and emits ready or failure. `scripts/opensro/world/entity_avatar.gd:28–39` loads the model and checks its skeleton. `scripts/opensro/world/world_scene.gd:268–295` attaches the terrain and handles failure in HUD state. The failure callback has no explicit logger call. This limits log-only diagnosis.
+
+### Protocol comparison
+
+The server source was inspected read-only at `621bf13bf54ab1a61212de8d35eb6431d28eaa37`, matching the build revision prefix reported by the device. Remote main was `8fd6fe65859526ff7f14214bd0504cf0165b5751` and was not assumed to be the deployed revision.
+
+- Client `opensro_session.gd:163–248` expects successful login and roster nativeResult=1 with characters. Server `apps/server/internal/agent/api/characters.go:106,496` implements the roster response and contract version. Device logs show HTTP 200 and one character.
+- Client `opensro_session.gd:251–307` checks select-start and obtains the tickets. Server `characters.go:508,578` handles selection and the enter-world ticket. `agentapi.go:145–146` identifies the 0xB426 response and mission scene. The client checks nativeResult=1 at line 272.
+- Client `opensro_session.gd:338–384` sends the world request after welcome, parses the result and emits world_entered on success. Server `apps/server/internal/game/enterworld/bootstrap.go:67,101` builds the bootstrap result. Prior logs show confirmation with 796,569 blob bytes. Full field-by-field compatibility of the large bootstrap and rendered placement was not verified.
+
+### Test evidence and limit
+
+Existing device `files/logs/opensro_client.log` contains two prior sequences with select-start accepted, WebSocket handshake verified and `SERVER CONFIRMED ENTER_WORLD!` for region 0x61a8, position (960,0,960), blobBytes=796569. A later sequence logged roster and selection followed by offline preview. These are historical observations. No account was used by this investigation. The phone disconnected during follow-up inspection. No live Godot resource probe or visible 3D world was captured.
+
+The earliest unverified stage after server confirmation is scene initialization and resource resolution through region-ready and avatar creation. No exact failing stage has been established. The previous lobby screenshot does not show a failed authenticated entry. The requested read-only runtime resolution proof remains outstanding.
+
+### One prioritized task
+
+Add a development-only, read-only runtime acceptance trace in a future authorized implementation. Record mount result, requested and resolved catalog/region/model paths, byte counts, decode results, avatar skeleton status, region-ready or region-failed, and first rendered frame. Keep session data redacted. With explicit account authorization and a reconnected phone, capture the actual world screen alongside the trace. No source change or rebuild was made in this investigation.
