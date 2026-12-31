@@ -95,3 +95,29 @@ The earliest unverified stage after server confirmation is scene initialization 
 ### One prioritized task
 
 Add a development-only, read-only runtime acceptance trace in a future authorized implementation. Record mount result, requested and resolved catalog/region/model paths, byte counts, decode results, avatar skeleton status, region-ready or region-failed, and first rendered frame. Keep session data redacted. With explicit account authorization and a reconnected phone, capture the actual world screen alongside the trace. No source change or rebuild was made in this investigation.
+
+
+## Live device test
+
+The authorized user completed login and selected the existing character on the Samsung SM-A165F. The installed v0.6.0 APK SHA-256 was `eca54d9cb0482ad6e2e9892cc102ee3b9ddb4fc3176b89f5316ff785c2ae8409`. A continuous, allowlisted event capture ran from before launch until over 30 seconds after world confirmation. No credentials or session tokens were recorded in the inspection report.
+
+PASS means the stage was observed. FAIL for an unverified stage means the acceptance evidence is missing, not necessarily that the function failed.
+
+| Stage | Result | Evidence |
+|---|---|---|
+| Startup and server discovery | PASS | Godot setup, main loop, build and server HTTP 200 |
+| Login and roster | PASS | Login OK, roster HTTP 200 and loaded |
+| Selection and handshake | PASS | Select-start accepted, WebSocket handshake verified |
+| ENTER_WORLD | PASS | Server confirmation logged |
+| SROPACK2 mount | PASS | Lobby transition implies mount returned true in the recovered boot code |
+| Visible 3D scene | PASS | Device screenshots show region 61A8 scenery, ground and HUD |
+| Region decoding and terrain attachment | PASS by visual inference | Region 61A8 and scenery visible; exact decode and attachment calls were not logged |
+| Camera and first frame | PASS by visual inference | A visible world view was captured; first-frame timestamp unavailable |
+| Individual resource lookups | FAIL to verify | No per-path runtime lookup trace or missing-resource error was emitted |
+| Avatar model and animation | FAIL | Character name label visible, body not discernible in either capture. Decode and animation results are unknown |
+
+The two screenshots captured more than 30 seconds apart were byte-identical. This does not by itself establish a renderer hang. Evidence is stored locally under `D:\\opt\\opensro-android-client\\reports\\live-device-test`, in `world-now.png`, `world-plus-30s.png` and `sanitized-events.jsonl`. Screenshots are not published here.
+
+The first visible defect is the absent or indistinguishable avatar body after server-confirmed entry. The exact failing function is unknown. In `scripts/opensro/world/world_scene.gd:182`, _build_entities ignores the return value of set_model. In `scripts/opensro/world/entity_avatar.gd:28–39`, set_model can return false on model decode or missing skeleton. Neither condition was proven by this capture. No Godot script error was captured by the event filter.
+
+**Next single task** — In an isolated development copy, add a read-only avatar and region acceptance trace that records the requested model path, byte count, GLTF decode result, skeleton and animation presence, camera transform and region attachment. Reproduce with authorization before selecting a repair. No instrumentation or rebuild was performed in this test.
