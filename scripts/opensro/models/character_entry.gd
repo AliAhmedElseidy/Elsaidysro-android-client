@@ -19,6 +19,7 @@ var worn_item_count: int = 0
 var avatar_count: int = 0
 var raw_spawn: Dictionary = {}
 var visual_items: Array = []
+var experience_percent := -1.0
 
 
 static func from_dict(d: Dictionary) -> CharacterEntry:
@@ -32,6 +33,7 @@ static func from_dict(d: Dictionary) -> CharacterEntry:
 	c.max_mp = int(d.get("maxMp", 0))
 	c.current_hp = int(d.get("currentHp", c.max_hp))
 	c.current_mp = int(d.get("currentMp", c.max_mp))
+	c.experience_percent = float(d.get("experiencePercent", -1.0))
 	c.skill_points = int(d.get("skillPoints", 0))
 	c.stat_points = int(d.get("statPoints", 0))
 	if d.has("regionId") and d["regionId"] != null:

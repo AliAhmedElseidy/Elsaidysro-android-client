@@ -16,6 +16,8 @@ var _chat_edit: LineEdit
 var _chat_lines: Array[String] = []
 var _npc_name := ""
 var _close_panel: Button
+var _inventory_list: ItemList
+var _inventory_cache: Array = []
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -43,6 +45,11 @@ func _ready() -> void:
 	_close_panel.size = Vector2(24, 24)*SCALE
 	_close_panel.pressed.connect(_close_window)
 	_blocker.add_child(_close_panel)
+	_inventory_list = ItemList.new()
+	_inventory_list.position = Vector2(18, 40)*SCALE
+	_inventory_list.size = Vector2(284, 180)*SCALE
+	_inventory_list.visible = false
+	_blocker.add_child(_inventory_list)
 	for key in ["character","inventory","skill","chat"]:
 		var button := TextureButton.new()
 		var art_key := "main_sysbutton_" + str(key)
@@ -95,12 +102,14 @@ func _layout() -> void:
 func _toggle(key: String) -> void:
 	_panel = "" if _panel == key else key
 	_blocker.visible = not _panel.is_empty()
+	_inventory_list.visible = _panel == "inventory"
 	_chat_edit.visible = _panel == "chat"
 	if _chat_edit.visible: _chat_edit.grab_focus()
 	queue_redraw()
 
 func _close_window() -> void:
 	_panel = ""
+	_inventory_list.visible = false
 	_blocker.visible = false
 	_chat_edit.visible = false
 	queue_redraw()
@@ -108,6 +117,7 @@ func _close_window() -> void:
 func show_npc(npc_name: String) -> void:
 	_npc_name = npc_name
 	_panel = "npc"
+	_inventory_list.visible = false
 	_blocker.visible = true
 	_chat_edit.visible = false
 	queue_redraw()
@@ -135,6 +145,12 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 func update_state(data: Dictionary) -> void:
 	state = data
+	var rows: Array = data.get("inventory", [])
+	if _inventory_list != null and rows != _inventory_cache:
+		_inventory_cache = rows.duplicate(true)
+		_inventory_list.clear()
+		for item: Dictionary in rows:
+			_inventory_list.add_item("[%d] %s" % [item.get("slot", -1), item.get("name", "")])
 	queue_redraw()
 
 func set_terrain(texture: Texture2D) -> void:
@@ -167,6 +183,8 @@ func _draw() -> void:
 	_gauge("pmi_mp",Rect2(72*s,41*s,124*s,12*s),float(state.get("mp",0)),float(state.get("maxMp",1)))
 	_text(Vector2(74*s,34*s),"%d / %d" % [state.get("hp",0),state.get("maxHp",1)], 13)
 	_text(Vector2(74*s,51*s),"%d / %d" % [state.get("mp",0),state.get("maxMp",1)], 13)
+	if float(state.get("expPercent", -1)) >= 0:
+		_text(Vector2(72*s,68*s), "EXP %.2f%%" % float(state["expPercent"]), 13)
 	var map_origin := Vector2(size.x - 140*s - 12,12)
 	if _terrain != null:
 		var x := clampf(float(state.get("x",960))/1920.0,0,1)
@@ -200,11 +218,7 @@ func _draw() -> void:
 				"MP: %s / %s" % [state.get("mp",0),state.get("maxMp",1)],
 				"Model: %s" % state.get("modelCodename","")]
 		"inventory":
-			lines = ["Equipment snapshot"]
-			for item in state.get("items", []):
-				if item is Dictionary:
-					lines.append(str(item.get("name",item.get("codename",item.get("refItemId","Item")))))
-			if lines.size() == 1: lines.append("No equipment data received.")
+			lines = []
 		"skill": lines = ["Skill data unavailable in this session."]
 		"npc": lines = [_npc_name, "NPC selected"]
 		"chat":

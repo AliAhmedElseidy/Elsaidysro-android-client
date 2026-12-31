@@ -384,11 +384,31 @@ func _on_ws_enter_world_result(result: Dictionary) -> void:
 	world_status_updated.emit(_build_world_stats())
 
 
+func _inventory_snapshot(dto: Dictionary) -> Array:
+	var refs: Dictionary = {}
+	var ref_rows: Variant = dto.get("refObjSnapshot", [])
+	if not ref_rows is Array: ref_rows = []
+	for row: Variant in ref_rows:
+		if row is Dictionary: refs[int(row.get("refObjId", 0))] = row
+	var result: Array = []
+	var item_rows: Variant = dto.get("equipItems", [])
+	if not item_rows is Array: item_rows = []
+	for row: Variant in item_rows:
+		if not row is Dictionary: continue
+		var id := int(row.get("refObjId", 0))
+		var ref: Dictionary = refs.get(id, {})
+		var label := str(ref.get("name", ""))
+		if label.is_empty(): label = str(ref.get("codename", str(id)))
+		result.append({"slot":int(row.get("slot", -1)), "refObjId":id, "name":label})
+	return result
+
 func _extract_local_player_state(dto: Dictionary) -> Dictionary:
 	var fallback_rid := selected_character.region_id if (selected_character != null and selected_character.region_id > 0) else OpenSROConstants.PREVIEW_REGION_ID
 	var state := {
 		"modelCodename": selected_character.model_codename if selected_character != null else "",
 		"items": selected_character.visual_items if selected_character != null else [],
+		"expPercent": selected_character.experience_percent if selected_character != null else -1.0,
+		"inventory": _inventory_snapshot(dto),
 		"name": selected_character.name if selected_character != null else "Player",
 		"level": OpenSROConstants.clamp_level(selected_character.level if selected_character != null else 1),
 		"hp": int(dto.get("hp", selected_character.current_hp if selected_character != null else 100)),

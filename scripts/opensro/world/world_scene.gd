@@ -73,6 +73,8 @@ var _joy_base: Control = null
 var _npcs: OpenSRORemoteNPCs
 var _game_hud: OpenSROGameHUD
 var _model_items: Array = []
+var _inventory: Array = []
+var _exp_percent := -1.0
 var _hud_layer: CanvasLayer
 var _banner_label: Label
 var _stats_label: Label
@@ -93,6 +95,8 @@ func configure(p_session: OpenSROSession, player_state: Dictionary, is_preview: 
 	_heading_rad = OpenSROCodec.heading_word_to_radians(angle_word)
 	_walk_speed_sro = maxf(10.0, float(player_state.get("runSpeed", OpenSROConstants.DEFAULT_RUN_SPEED)))
 	_model_items = player_state.get("items", [])
+	_inventory = player_state.get("inventory", [])
+	_exp_percent = float(player_state.get("expPercent", -1.0))
 	_model_codename = str(player_state.get("modelCodename", ""))
 	_char_name = str(player_state.get("name", "Preview"))
 	_char_level = OpenSROConstants.clamp_level(int(player_state.get("level", 1)))
@@ -545,5 +549,6 @@ func _update_hud() -> void:
 	_game_hud.update_state({"name": _char_name, "level": _char_level,
 		"hp": _hp, "maxHp": _max_hp, "mp": _mp, "maxMp": _max_mp,
 		"regionId": _region_id, "x": _sro_x, "z": _sro_z,
-		"modelCodename": _model_codename, "items": _model_items,
+		"modelCodename": _model_codename, "items": _model_items, "inventory": _inventory,
+		"expPercent": _exp_percent,
 		"status": ("Offline preview" if preview_mode else "") if _has_real_terrain else _terrain_status})
