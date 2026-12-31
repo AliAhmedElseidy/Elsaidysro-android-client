@@ -9,3 +9,7 @@
 - OpenSRO remote main differs from the local reference. Changed paths are recorded but not fully reviewed or integrated.
 - The complete original JOBSRO runtime inventory is unavailable for byte comparison.
 - The inherited CI workflow contains a legacy publishing path. Do not use it for OpenSRO releases.
+
+## v0.6.0 world entry remains unverified
+
+The device showed the connected lobby with no selected character and world entry unconfirmed. The legacy PCK mount is intentionally disabled. OpenSRO virtual-store runtime resolution and authenticated world entry still require acceptance testing. No causal link between the legacy mount message and the lobby has been established. See [investigation and prioritized plan](V060_DEVICE_INVESTIGATION.md).
