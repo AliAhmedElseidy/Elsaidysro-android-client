@@ -13,3 +13,7 @@
 ## v0.6.0 world entry remains unverified
 
 The device showed the connected lobby with no selected character and world entry unconfirmed. The legacy PCK mount is intentionally disabled. OpenSRO virtual-store runtime resolution and authenticated world entry still require acceptance testing. No causal link between the legacy mount message and the lobby has been established. See [investigation and prioritized plan](V060_DEVICE_INVESTIGATION.md).
+
+## v0.6.0 rendering acceptance remains open
+
+Historical device logs show server-confirmed world entry, but they do not prove terrain or avatar rendering. Region-ready and model-load results lack sufficient explicit log evidence. The first failing stage is unknown. The prioritized next task is a development-only runtime acceptance trace with a visible world capture. See [investigation](V060_DEVICE_INVESTIGATION.md).
