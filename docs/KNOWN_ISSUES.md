@@ -17,3 +17,7 @@ The device showed the connected lobby with no selected character and world entry
 ## v0.6.0 rendering acceptance remains open
 
 Historical device logs show server-confirmed world entry, but they do not prove terrain or avatar rendering. Region-ready and model-load results lack sufficient explicit log evidence. The first failing stage is unknown. The prioritized next task is a development-only runtime acceptance trace with a visible world capture. See [investigation](V060_DEVICE_INVESTIGATION.md).
+
+## v0.6.0 avatar visibility
+
+The authorized live test showed a 3D scene and character label after ENTER_WORLD confirmation. The avatar body was not discernible. The model-loading return value is ignored by the world scene, and current logs do not establish the failing function. Add an isolated development diagnostic trace before choosing a fix. See [live evidence](V060_DEVICE_INVESTIGATION.md#live-device-test).
