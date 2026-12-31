@@ -3,6 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://lmp5icgf2hg"
+path.s3tc="res://.godot/imported/adaptive_bg_432.png-e4116302ff4bb0f296ceb1667e95384b.s3tc.ctex"
 path.etc2="res://.godot/imported/adaptive_bg_432.png-e4116302ff4bb0f296ceb1667e95384b.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
@@ -12,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://rc_assets/adaptive_bg_432.png"
-dest_files=["res://.godot/imported/adaptive_bg_432.png-e4116302ff4bb0f296ceb1667e95384b.etc2.ctex"]
+dest_files=["res://.godot/imported/adaptive_bg_432.png-e4116302ff4bb0f296ceb1667e95384b.s3tc.ctex", "res://.godot/imported/adaptive_bg_432.png-e4116302ff4bb0f296ceb1667e95384b.etc2.ctex"]
 
 [params]
 

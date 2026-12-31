@@ -676,7 +676,7 @@ var _p19r_req: HTTPRequest = null
 
 func _p19r_channel() -> Array:
 	var ch: = "staging" if (OS.is_debug_build() or OS.has_feature("staging")) else "production"
-	var base: = "https://hag.elsaidy.org"
+	var base: = "https://sro.elsaidy.org"
 	var cf: = ConfigFile.new()
 	if cf.load(P19R_BOOT_CFG) == OK:
 		ch = str(cf.get_value("updater", "channel", ch))
@@ -906,5 +906,5 @@ func p_account_site() -> void :
 	var net: = get_node_or_null("/root/Net")
 	var o: = str(net.get("origin")) if net != null and net.get("origin") != null else ""
 	if o == "" or o == "<null>":
-		o = "https://hag.elsaidy.org"
+		o = "https://sro.elsaidy.org"
 	OS.shell_open(o.trim_suffix("/") + "/account")

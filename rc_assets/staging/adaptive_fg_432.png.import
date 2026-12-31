@@ -3,6 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://dwh7ca8wgoifc"
+path.s3tc="res://.godot/imported/adaptive_fg_432.png-5509f0bb596e0786234da546bd848b6e.s3tc.ctex"
 path.etc2="res://.godot/imported/adaptive_fg_432.png-5509f0bb596e0786234da546bd848b6e.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
@@ -12,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://rc_assets/staging/adaptive_fg_432.png"
-dest_files=["res://.godot/imported/adaptive_fg_432.png-5509f0bb596e0786234da546bd848b6e.etc2.ctex"]
+dest_files=["res://.godot/imported/adaptive_fg_432.png-5509f0bb596e0786234da546bd848b6e.s3tc.ctex", "res://.godot/imported/adaptive_fg_432.png-5509f0bb596e0786234da546bd848b6e.etc2.ctex"]
 
 [params]
 

@@ -24,3 +24,13 @@ local.properties
 .vscode/
 .DS_Store
 Thumbs.db
+
+# Isolated OpenSRO signing & release artifacts
+.signing/
+releases/*.apk
+releases/*.apk.idsig
+releases/*.aab
+.env
+.env.*
+test_credentials*
+*.local.cfg

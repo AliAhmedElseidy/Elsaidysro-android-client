@@ -3,6 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://bx0tsvefv37gw"
+path.s3tc="res://.godot/imported/app_256.png-6b9e613e897522588b1012f4d4ce1034.s3tc.ctex"
 path.etc2="res://.godot/imported/app_256.png-6b9e613e897522588b1012f4d4ce1034.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
@@ -12,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://rc_assets/app_256.png"
-dest_files=["res://.godot/imported/app_256.png-6b9e613e897522588b1012f4d4ce1034.etc2.ctex"]
+dest_files=["res://.godot/imported/app_256.png-6b9e613e897522588b1012f4d4ce1034.s3tc.ctex", "res://.godot/imported/app_256.png-6b9e613e897522588b1012f4d4ce1034.etc2.ctex"]
 
 [params]
 

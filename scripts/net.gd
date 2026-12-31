@@ -10,10 +10,25 @@ signal frame(t: String, d)
 signal status(msg: String)
 signal closed(code: int, reason: String)
 
-const BASE: = "https://hag.elsaidy.org"
-const VERSION: = "2026.09.03-d640b73"
-const PROTO: = 10
-const SESSION_FILE: = "user://session.json"
+const BASE: = "https://sro.elsaidy.org"
+const VERSION: = "opensro-v1.150-0.4.0"
+const PROTO: = 35
+const SESSION_FILE: = "user://opensro_session.json"
+
+## OpenSRO v1.150 Protocol 35 state (all secrets scrubbed via OpenSRORedactor)
+var opensro_division_id: String = "global-official"
+var opensro_transport_url: String = "/shards/global-official"
+var opensro_adm_token: String = ""
+var opensro_ew_token: String = ""
+var opensro_char_name: String = ""
+var opensro_local_gid: int = 0
+var opensro_region_id: int = OpenSROConstants.PREVIEW_REGION_ID
+var opensro_move_seq: int = 0
+var opensro_hello_sent: bool = false
+var opensro_welcomed: bool = false
+var opensro_enter_sent: bool = false
+var opensro_level_cap: int = OpenSROConstants.MAX_LEVEL
+var _opensro_roster_by_id: Dictionary = {}
 
 var channel: = 1
 var token: = ""
@@ -63,24 +78,26 @@ func _on_overlay_frame(text: String) -> void :
 		_dispatch(msg)
 
 
-func _http(method: int, path: String, body = null, auth: = true, timeout_s: = 20.0) -> Dictionary:
-	if http_hook.is_valid():
-		return await http_hook.call(method, path, body, auth)
+func _raw_http(method: int, full_url: String, body = null, auth_token: = "", timeout_s: = 20.0) -> Dictionary:
 	var req: = HTTPRequest.new()
-	var p_tls = load("res://scripts/net/tls_trust.gd").client()
-	if p_tls != null:
-		req.set_tls_options(p_tls)
-	req.timeout = 0.0
+	req.set_tls_options(TLSOptions.client())
+	req.timeout = timeout_s
 	add_child(req)
-	var headers: = PackedStringArray(["Content-Type: application/json", "Accept: application/json"])
-	if auth and token != "":
-		headers.append("Authorization: Bearer " + token)
-	var payload: = "" if body == null else JSON.stringify(body)
+	var headers: = PackedStringArray([
+		"%s: %s" % [OpenSROConstants.RELEASE_PROTOCOL_HEADER, OpenSROConstants.RELEASE_PROTOCOL_VERSION],
+		"Accept: application/json",
+	])
+	var payload: = ""
+	if body != null and method != HTTPClient.METHOD_GET:
+		headers.append("Content-Type: application/json")
+		payload = JSON.stringify(body)
+	if auth_token != "":
+		headers.append("Authorization: Bearer " + auth_token)
 	var box: = [false, []]
 	req.request_completed.connect( func(a, b, c, d) -> void :
 		box[0] = true
 		box[1] = [a, b, c, d])
-	var err: = req.request(origin + chq(path), headers, method, payload)
+	var err: = req.request(full_url, headers, method, payload)
 	if err != OK:
 		req.queue_free()
 		return {"code": 0, "body": {"error": "request failed %d" % err}}
@@ -95,13 +112,147 @@ func _http(method: int, path: String, body = null, auth: = true, timeout_s: = 20
 	req.queue_free()
 	var txt: String = (res[3] as PackedByteArray).get_string_from_utf8()
 	var parsed = JSON.parse_string(txt) if txt != "" else {}
-	var out: = {"code": res[1], "body": parsed if parsed != null else {"raw": txt}}
-	if p20h_outdated(int(res[1]), out.body):
-		p20h_update_required.call_deferred("http %s" % path)
-	for h in (res[2] as PackedStringArray):
-		if h.to_lower().begins_with("retry-after:"):
-			out["retryAfter"] = float(h.substr(12).strip_edges())
-	return out
+	return {"code": int(res[1]), "body": parsed if parsed != null else {"raw": txt}}
+
+
+func _opensro_translate_char(row: Dictionary) -> Dictionary:
+	var lv: = OpenSROConstants.clamp_level(int(row.get("level", 1)))
+	var vl: Dictionary = row.get("visualLoadout", {}) if row.get("visualLoadout") is Dictionary else {}
+	var race_idx: = int(row.get("raceIndex", 0))
+	var gender: = int(row.get("gender", 0))
+	var style: = "chinaman_warrior" if race_idx == 0 else "european_warrior"
+	if gender == 1:
+		style = "chinawoman_warrior" if race_idx == 0 else "european_woman"
+	var max_hp_v: = maxi(1, int(row.get("maxHp", 100)))
+	var max_mp_v: = maxi(1, int(row.get("maxMp", 100)))
+	var cid: = str(row.get("id", row.get("name", "")))
+	return {
+		"id": cid,
+		"name": str(row.get("name", "")),
+		"level": lv,
+		"hp": int(row.get("currentHp", max_hp_v)),
+		"maxHp": max_hp_v,
+		"mp": int(row.get("currentMp", max_mp_v)),
+		"maxMp": max_mp_v,
+		"race": "chinese" if race_idx == 0 else "europe",
+		"raceIndex": race_idx,
+		"gender": gender,
+		"style": str(vl.get("modelCodename", style)),
+		"sp": int(row.get("skillPoints", 0)),
+		"statPoints": int(row.get("statPoints", 0)),
+		"regionId": int(row.get("regionId", OpenSROConstants.PREVIEW_REGION_ID)),
+		"deletePending": bool(row.get("deletePending", false)),
+		"visualLoadout": vl,
+		"world": row.get("world", {}),
+	}
+
+
+func _http(method: int, path: String, body = null, auth: = true, timeout_s: = 20.0) -> Dictionary:
+	if http_hook.is_valid():
+		return await http_hook.call(method, path, body, auth)
+	var clean_path: = path.get_slice("?", 0)
+	var bearer: = token if auth else ""
+
+	if clean_path == "/api/v1/public/health":
+		var b_r: = await _raw_http(HTTPClient.METHOD_GET, origin + "/api/title/build", null, "", timeout_s)
+		return {"code": b_r.code, "body": {"ok": b_r.code == 200, "build": b_r.body}}
+
+	if clean_path == "/api/v1/channels":
+		var s_r: = await _raw_http(HTTPClient.METHOD_GET, origin + "/api/title/servers", null, "", timeout_s)
+		if s_r.code == 200 and s_r.body is Array:
+			var chs: Array = []
+			for i in (s_r.body as Array).size():
+				var row: Dictionary = s_r.body[i]
+				chs.append({"id": i + 1, "name": str(row.get("name", "OpenSRO")), "online": int(row.get("onlinePlayers", 0)), "cap": int(row.get("capacity", 1000)), "operating": bool(row.get("operating", false))})
+			return {"code": 200, "body": {"channels": chs}}
+		return s_r
+
+	if clean_path == "/api/v1/auth/login" and method == HTTPClient.METHOD_POST:
+		var uid: = str(body.get("userId", "")) if body is Dictionary else ""
+		var pw: = str(body.get("password", "")) if body is Dictionary else ""
+		OpenSRORedactor.register_secret(pw)
+		var srv_r: = await _raw_http(HTTPClient.METHOD_GET, origin + "/api/title/servers", null, "", timeout_s)
+		if srv_r.code == 200 and srv_r.body is Array and (srv_r.body as Array).size() > 0:
+			var first_s: Dictionary = srv_r.body[0]
+			opensro_division_id = str(first_s.get("id", "global-official"))
+			opensro_transport_url = str(first_s.get("transportUrl", "/shards/global-official"))
+		var lr: = await _raw_http(HTTPClient.METHOD_POST, origin + "/api/title/login", {
+			"id": uid, "password": pw, "serverId": opensro_division_id, "divisionId": opensro_division_id
+		}, "", timeout_s)
+		if lr.code == 200 and lr.body is Dictionary and bool(lr.body.get("ok", false)):
+			var st: = str(lr.body.get("sessionToken", ""))
+			OpenSRORedactor.register_secret(st)
+			opensro_division_id = str(lr.body.get("divisionId", opensro_division_id))
+			opensro_transport_url = str(lr.body.get("transportUrl", opensro_transport_url))
+			return {"code": 200, "body": {"token": st, "sessionToken": st, "account": {"userId": uid, "divisionId": opensro_division_id, "levelCap": OpenSROConstants.MAX_LEVEL}}}
+		var err_txt: = str(lr.body.get("message", lr.body.get("code", "login_refused"))) if lr.body is Dictionary else "login_refused"
+		return {"code": 401, "body": {"error": err_txt, "code": str(lr.body.get("code", "")) if lr.body is Dictionary else ""}}
+
+	if clean_path == "/api/v1/auth/session" and method == HTTPClient.METHOD_POST:
+		var st_try: = str(body.get("sessionToken", session_token)) if body is Dictionary else session_token
+		if st_try == "":
+			return {"code": 401, "body": {"error": "no_session"}}
+		var check: = await _raw_http(HTTPClient.METHOD_GET, origin + "/api/character/list", null, st_try, timeout_s)
+		if check.code == 200 and check.body is Dictionary and int(check.body.get("nativeResult", 0)) == 1:
+			return {"code": 200, "body": {"token": st_try, "sessionToken": st_try, "account": {"levelCap": OpenSROConstants.MAX_LEVEL}}}
+		return {"code": 401, "body": {"error": "session_expired"}}
+
+	if clean_path == "/api/v1/auth/me":
+		if bearer == "":
+			return {"code": 401, "body": {"error": "unauthorized"}}
+		return {"code": 200, "body": {"isGm": false, "levelCap": OpenSROConstants.MAX_LEVEL, "divisionId": opensro_division_id}}
+
+	if clean_path == "/api/v1/auth/logout":
+		return await _raw_http(HTTPClient.METHOD_POST, origin + "/api/title/logout", {}, bearer, timeout_s)
+
+	if clean_path == "/api/v1/characters" and method == HTTPClient.METHOD_GET:
+		var cr: = await _raw_http(HTTPClient.METHOD_GET, origin + "/api/character/list", null, bearer, timeout_s)
+		if cr.code == 200 and cr.body is Dictionary and int(cr.body.get("nativeResult", 0)) == 1:
+			var out_chars: Array = []
+			_opensro_roster_by_id.clear()
+			for row in cr.body.get("characters", []):
+				if row is Dictionary:
+					var mapped := _opensro_translate_char(row)
+					out_chars.append(mapped)
+					_opensro_roster_by_id[str(mapped["id"])] = mapped
+			return {"code": 200, "body": {"characters": out_chars, "levelCap": OpenSROConstants.MAX_LEVEL}}
+		return cr
+
+	if clean_path.begins_with("/api/v1/characters/") and clean_path.ends_with("/enter") and method == HTTPClient.METHOD_POST:
+		var raw_id: = clean_path.trim_prefix("/api/v1/characters/").trim_suffix("/enter")
+		var c_entry: Dictionary = _opensro_roster_by_id.get(raw_id, {})
+		opensro_char_name = str(c_entry.get("name", raw_id))
+		var sel: = await _raw_http(HTTPClient.METHOD_POST, origin + "/api/agent/packet", {
+			"nativeOpcode": OpenSROConstants.OPCODE_SELECT_START_REQ,
+			"characterName": opensro_char_name,
+			"divisionId": opensro_division_id,
+		}, bearer, timeout_s)
+		if sel.code != 200 or not (sel.body is Dictionary) or int(sel.body.get("nativeResult", 0)) != 1:
+			return {"code": 409, "body": {"error": "select_start_refused"}}
+		var t_r: = await _raw_http(HTTPClient.METHOD_POST, origin + "/api/auth/transport-token", {}, bearer, timeout_s)
+		if t_r.code != 200 or not (t_r.body is Dictionary) or not bool(t_r.body.get("ok", false)):
+			return {"code": 503, "body": {"error": "transport_token_failed"}}
+		opensro_adm_token = str(t_r.body.get("token", ""))
+		OpenSRORedactor.register_secret(opensro_adm_token)
+		var ew_r: = await _raw_http(HTTPClient.METHOD_POST, origin + "/api/auth/enterworld-token", {
+			"characterName": opensro_char_name, "divisionId": opensro_division_id
+		}, bearer, timeout_s)
+		if ew_r.code != 200 or not (ew_r.body is Dictionary) or not bool(ew_r.body.get("ok", false)):
+			return {"code": 503, "body": {"error": "enterworld_token_failed"}}
+		opensro_ew_token = str(ew_r.body.get("token", ""))
+		OpenSRORedactor.register_secret(opensro_ew_token)
+		return {"code": 200, "body": {
+			"wsUrl": OpenSROConstants.build_ws_url(origin, opensro_transport_url),
+			"ticket": opensro_adm_token,
+			"divisionId": opensro_division_id,
+			"characterName": opensro_char_name,
+			"levelCap": OpenSROConstants.MAX_LEVEL,
+		}}
+
+	if clean_path.begins_with("/api/v1/"):
+		return {"code": 501, "body": {"error": "unsupported_on_opensro_p35", "path": clean_path}}
+
+	return await _raw_http(method, origin + path, body, bearer, timeout_s)
 
 func load_saved_session() -> bool:
 	if not FileAccess.file_exists(_p19l_sess()):
@@ -283,9 +434,12 @@ func _open() -> void :
 	_peer_setup(ws)
 	_was_open = false
 	_connecting = true
-	var url: = chq(_ws_url)
-	var e: = ws.connect_to_url(url, load("res://scripts/net/tls_trust.gd").client_or_default())
-	status.emit("ws connect %s -> %d" % [url, e])
+	opensro_hello_sent = false
+	opensro_welcomed = false
+	opensro_enter_sent = false
+	var url: = _ws_url if _ws_url != "" else OpenSROConstants.build_ws_url(origin, opensro_transport_url)
+	var e: = ws.connect_to_url(url, TLSOptions.client())
+	status.emit("OpenSRO WSS connect %s -> %d" % [url, e])
 
 func _peer_setup(p: WebSocketPeer) -> void :
 	p.inbound_buffer_size = 16 * 1024 * 1024
@@ -528,65 +682,24 @@ func reenter_same_character() -> void :
 	p212_reload_scene()
 
 func send(t: String, d = {}) -> void :
-	if not bridge_mode and ws.get_ready_state() != WebSocketPeer.STATE_OPEN:
-		return
-	if t == "skill.cast" or t == "combat.attack":
-		p212_cast_ms = Time.get_ticks_msec()
-		var p208_fo = load("res://scripts/follow.gd").instance
-		if is_instance_valid(p208_fo) and p208_fo.active():
-			p208_fo.stop("skill / attack")
-	if d is Dictionary:
-		p73_out(t, d)
-	if t == "skill.cast" and d is Dictionary and p47_cd_hold(d):
-		return
-	if t == "skill.cast" and d is Dictionary and d.get("targetId") == null and d.get("gx") == null and p49c_no_target_fn.is_valid() and bool(p49c_no_target_fn.call(str(d.get("groupId", "")))):
-		return
-	if t == "skill.cast" and d is Dictionary and not _p28_sending and p28_refuse_fn.is_valid() and bool(p28_refuse_fn.call(str(d.get("groupId", "")))):
-		print("JOBSRO p49b drop %s (the server would refuse it: down / cooldown / MP / weapon / no ammo)" % str(d.get("groupId", "")))
-		return
-	if t == "skill.cast" and d is Dictionary and not p47_bypass_p28(d) and p28_queue(d):
-		return
-
-
-	p46_sent_now = false
-	if t in P_AB_SENDS and d is Dictionary and p_ab_refuse(t, d):
-		return
-	if (t == "skill.cast" or t == "combat.attack") and d is Dictionary and p46_gate(t, d):
-		return
-
-	if d is Dictionary:
-		for k in ["id", "targetId"]:
-			if d.has(k) and (d[k] is int or d[k] is float) and int(d[k]) >= 1900000000:
-				return
 	if bridge_mode:
 		if overlay:
 			overlay.send_frame(JSON.stringify({"t": t, "d": d}))
 		return
-	if t.begins_with("inv.") or t.begins_with("item.") or t.begins_with("bank.") or t == "world.logout":
-		var bb = get_node_or_null("/root/Bench")
-		if bb != null and bb.has_method("p20zf_crumb") and p394_crumb_ok(t):
-			bb.p20zf_crumb("tx %s %s" % [t, JSON.stringify(d).left(120)])
-
-	if soft_move and (t == "move.click" or t == "move.stop") and d is Dictionary and pos_provider.is_valid():
-		var pp = pos_provider.call()
-		if pp is Vector2 and is_finite(pp.x) and is_finite(pp.y):
-			d["px"] = snappedf(pp.x, 0.01)
-			d["pz"] = snappedf(pp.y, 0.01)
-	if t == "skill.cast" and d is Dictionary and p_prestop_fn.is_valid():
-		p_prestop_fn.call(d)
-	if (t == "skill.cast" or t == "combat.attack") and d is Dictionary and p_mv_act_fn.is_valid():
-		p_mv_act_fn.call(d)
-	if (t == "move.click" or t == "move.stop" or t == "skill.cast" or t == "combat.attack") and d is Dictionary:
-		p_finite_only(d)
-	_q += 1
-	_sent[_q % 64] = [_q, t, d]
-	var p_ns_txt: = JSON.stringify({"t": t, "d": d, "q": _q})
-	if not P_NETSIM.hold_out(p_ns_txt):
-		ws.send_text(p_ns_txt)
-	if (t == "skill.cast" or t == "combat.attack") and d is Dictionary:
-		p46_after_send(t, d, _q)
-	if t == "skill.cast" and d is Dictionary and p42_cast_fn.is_valid():
-		p42_cast_fn.call(d, _q)
+	if ws.get_ready_state() != WebSocketPeer.STATE_OPEN or not opensro_welcomed:
+		return
+	if t == "move.click" and d is Dictionary:
+		opensro_move_seq += 1
+		var body_7738: = OpenSROCodec.encode_move_destination_body(
+			opensro_region_id, float(d.get("x", 960.0)), float(d.get("y", 0.0)), float(d.get("z", 960.0)))
+		ws.send(OpenSROCodec.encode_predicted_move(opensro_move_seq, body_7738), WebSocketPeer.WRITE_MODE_BINARY)
+		return
+	if t == "move.stop":
+		ws.send(OpenSROCodec.encode_frame(OpenSROConstants.OP_STOP_REQ), WebSocketPeer.WRITE_MODE_BINARY)
+		return
+	if t == "world.ready":
+		return
+	print("OPENSRO net: unsupported outgoing action '%s' (no verified Protocol 35 mapping yet)" % t)
 
 var _sent: = {}
 func request_of(q) -> String:
@@ -609,46 +722,25 @@ func _process(dt: float) -> void :
 	var st: = ws.get_ready_state()
 	if st == WebSocketPeer.STATE_OPEN:
 		_was_open = true
-		if p_rx_ws != ws:
-			p_rx_reset(ws)
-			P_NETSIM.clear()
-		p_ns_drain()
-		p_poll_prev = p_poll_ms
-		p_poll_ms = Time.get_ticks_msec()
-		if not p_late_pk.is_empty():
-			var lp: Array = p_late_pk
-			p_late_pk = []
-			for pkt in lp:
-				p_rx_one(pkt)
+		if not opensro_hello_sent:
+			opensro_hello_sent = true
+			var h_frame: = OpenSROCodec.encode_hello(opensro_adm_token)
+			opensro_adm_token = ""
+			ws.send(h_frame, WebSocketPeer.WRITE_MODE_BINARY)
+			print("OPENSRO ws TX OP_HELLO (0x0001)")
 		while ws.get_available_packet_count() > 0:
-			p_rx_one(ws.get_packet())
-		p_rx_drain(false)
-
-
-
-
-		var now_ms: = Time.get_ticks_msec()
-		if connected and in_world and _probe_ms == 0 and now_ms - _rx_ms > PROBE_IDLE_MS:
-			_probe_ms = now_ms
-			ws.send_text(JSON.stringify({"t": "ping", "d": {"t": now_ms}}))
-			print("JOBSRO link probe: %d ms without a frame - ping sent" % (now_ms - _rx_ms))
-		if _probe_ms != 0 and _rx_ms >= _probe_ms:
-			print("JOBSRO link probe answered after %d ms" % (_rx_ms - _probe_ms))
-			_probe_ms = 0
-		if connected and in_world and _probe_ms != 0 and now_ms - _probe_ms > PROBE_WAIT_MS:
-			status.emit("reconnect trigger: dead link - no frame for %d ms, probe unanswered for %d ms" % [now_ms - _rx_ms, now_ms - _probe_ms])
-			_probe_ms = 0
-			_was_open = false
-			_connecting = false
-			connected = false
-			ws = WebSocketPeer.new()
-			_on_ws_closed(-1)
-			return
+			var pkt: = ws.get_packet()
+			bytes_in += pkt.size()
+			if not ws.was_string_packet():
+				_opensro_handle_frame(pkt)
 		if connected:
 			_ping_t += dt
-			if _ping_t >= 2.0:
+			if _ping_t >= 5.0:
 				_ping_t = 0.0
-				ws.send_text(JSON.stringify({"t": "ping", "d": {"t": Time.get_ticks_msec()}}))
+				var pb: = PackedByteArray()
+				pb.resize(4)
+				pb.encode_u32(0, Time.get_ticks_msec())
+				ws.send(OpenSROCodec.encode_frame(OpenSROConstants.OP_PING, pb), WebSocketPeer.WRITE_MODE_BINARY)
 	elif st == WebSocketPeer.STATE_CLOSED and _was_open:
 		p_rx_drain(true)
 		_was_open = false
@@ -924,23 +1016,15 @@ const P19J_FILE: = "user://server.cfg"
 var origin: = BASE
 
 func _p19j_load_origin() -> void :
-	var o: = str(ProjectSettings.get_setting("jobsro/server/origin", BASE))
-	if OS.has_feature("staging"):
-		o = "https://hag.elsaidy.org"
-
-	if FileAccess.file_exists(P19J_FILE):
-		for line in FileAccess.get_file_as_string(P19J_FILE).split("\n"):
-			var l: = line.strip_edges()
-			if l.begins_with("origin="):
-				o = l.substr(7).strip_edges().trim_prefix("\"").trim_suffix("\"")
+	var o: = str(ProjectSettings.get_setting("opensro/server/origin", BASE))
 	o = o.strip_edges().trim_suffix("/")
 	if not (o.begins_with("https://") or o.begins_with("http://")):
 		o = BASE
 	if not p163_origin_ours(o):
-		print("JOBSRO server origin override IGNORED (not a JOB SRO host): ", o.left(80))
+		print("OPENSRO server origin override IGNORED (not an OpenSRO host): ", o.left(80))
 		o = BASE
 	origin = o
-	print("JOBSRO server origin ", origin, " (dev)" if is_dev() else " (LIVE)", " exe ", OS.get_executable_path(), " userdir ", OS.get_user_data_dir())
+	print("OPENSRO server origin ", origin, " (v1.150, maxLv=", OpenSROConstants.MAX_LEVEL, ", protocol=", PROTO, ")")
 
 func is_dev() -> bool:
 	return origin != BASE and not p399_is_live_host(origin)
@@ -2633,7 +2717,105 @@ func p_netlag_flush() -> void :
 
 
 
-const P163_HOSTS: = ["hag.elsaidy.org"]
+const P163_HOSTS: = ["sro.elsaidy.org"]
+
+func _opensro_handle_frame(raw: PackedByteArray) -> void:
+	var dec: = OpenSROCodec.decode_frame(raw)
+	if not dec.get("ok", false):
+		return
+	var op: = int(dec["opcode"])
+	var payload: PackedByteArray = dec["payload"]
+	frames_in += 1
+	_rx_ms = Time.get_ticks_msec()
+	match op:
+		OpenSROConstants.OP_WELCOME:
+			var w: = OpenSROCodec.decode_welcome(payload)
+			if not w.get("ok", false):
+				status.emit("Bad OP_WELCOME")
+				return
+			opensro_welcomed = true
+			connected = true
+			p212_sock += 1
+			ws.send(OpenSROCodec.encode_transport_report(OpenSROConstants.FALLBACK_NONE), WebSocketPeer.WRITE_MODE_BINARY)
+			frame.emit("auth.ok", {"sessionId": str(w.get("session_id_hex", "")), "levelCap": OpenSROConstants.MAX_LEVEL})
+			if not opensro_enter_sent and opensro_ew_token != "" and opensro_char_name != "":
+				opensro_enter_sent = true
+				var ew_f: = OpenSROCodec.encode_enter_world(opensro_division_id, opensro_char_name, opensro_ew_token)
+				opensro_ew_token = ""
+				ws.send(ew_f, WebSocketPeer.WRITE_MODE_BINARY)
+				print("OPENSRO ws TX OP_ENTER_WORLD (0x0006) char=", opensro_char_name)
+		OpenSROConstants.OP_PING:
+			ws.send(OpenSROCodec.encode_pong(payload), WebSocketPeer.WRITE_MODE_BINARY)
+		OpenSROConstants.OP_PONG:
+			if payload.size() >= 4:
+				rtt_ms = float(Time.get_ticks_msec() - payload.decode_u32(0))
+		OpenSROConstants.OP_BYE:
+			var reason: = payload.decode_u8(0) if payload.size() >= 1 else 255
+			var rname: = OpenSROConstants.bye_reason_name(reason)
+			intentional = true
+			frame.emit("kick", {"reason": rname})
+			closed.emit(reason, rname)
+		OpenSROConstants.OP_ENTER_WORLD_RESULT:
+			var res: = OpenSROCodec.decode_enter_world_result(payload)
+			if not res.get("ok", false) or not bool(res.get("entered", false)):
+				var code_hex: = "0x%X" % int(res.get("native_error_code", 0))
+				frame.emit("err", {"error": "enter_world_refused", "code": code_hex})
+				status.emit("OpenSRO refused EnterWorld: " + code_hex)
+				return
+			var dto: = OpenSROCodec.parse_enter_world_blob(res.get("blob", PackedByteArray()))
+			var lpe: Dictionary = dto.get("localPlayerEntry", {}) if dto.get("localPlayerEntry") is Dictionary else {}
+			var sp: Dictionary = lpe.get("startProfile", {}) if lpe.get("startProfile") is Dictionary else {}
+			var ch: Dictionary = dto.get("character", {}) if dto.get("character") is Dictionary else {}
+			opensro_local_gid = int(lpe.get("id", 0))
+			opensro_region_id = int(sp.get("regionId", OpenSROConstants.PREVIEW_REGION_ID))
+			opensro_level_cap = mini(OpenSROConstants.MAX_LEVEL, int(dto.get("levelCap", OpenSROConstants.MAX_LEVEL)))
+			in_world = true
+			self_name = str(ch.get("name", opensro_char_name))
+			var z_init: = {
+				"zoneId": OpenSROConstants.region_hex(opensro_region_id),
+				"regionId": opensro_region_id,
+				"levelCap": opensro_level_cap,
+				"serverTime": Time.get_unix_time_from_system() * 1000.0,
+				"self": {
+					"id": opensro_local_gid,
+					"name": self_name,
+					"level": OpenSROConstants.clamp_level(int(ch.get("level", 1))),
+					"hp": int(dto.get("hp", 100)),
+					"maxHp": maxi(1, int(dto.get("maxHp", 100))),
+					"mp": int(dto.get("mp", 100)),
+					"maxMp": maxi(1, int(dto.get("maxMp", 100))),
+					"x": float(sp.get("x", 960.0)),
+					"y": float(sp.get("y", 0.0)),
+					"z": float(sp.get("z", 960.0)),
+					"speed": float(lpe.get("runSpeed", OpenSROConstants.DEFAULT_RUN_SPEED)),
+				},
+			}
+			frame.emit("zone.init", z_init)
+			frame.emit("world.ready", {"zoneId": z_init["zoneId"], "resumed": false, "transfer": false})
+			frame.emit("world.activate", {"loadMs": 0})
+		OpenSROConstants.OP_PREDICTED_MOVE_RESULT:
+			var r: = OpenSROCodec.decode_predicted_move_result(payload)
+			if r.get("ok", false) and bool(r.get("accepted", false)):
+				var w_d: Dictionary = r.get("world", {}) if r.get("world") is Dictionary else {}
+				var sp_d: Dictionary = w_d.get("spawn", {}) if w_d.get("spawn") is Dictionary else {}
+				if not sp_d.is_empty():
+					opensro_region_id = int(sp_d.get("regionId", opensro_region_id))
+					frame.emit("entity.move", {
+						"id": int(r.get("gid", opensro_local_gid)),
+						"x": float(sp_d.get("x", 0.0)),
+						"y": float(sp_d.get("y", 0.0)),
+						"z": float(sp_d.get("z", 0.0)),
+					})
+		OpenSROConstants.OP_MOVE_ACK:
+			var mv: = OpenSROCodec.decode_native_movement(payload)
+			if mv.get("ok", false) and mv.has("to"):
+				var to_d: Dictionary = mv["to"]
+				frame.emit("entity.move", {
+					"id": int(mv.get("gid", 0)),
+					"x": float(to_d.get("x", 0.0)),
+					"y": float(to_d.get("y", 0.0)),
+					"z": float(to_d.get("z", 0.0)),
+				})
 
 static func p163_origin_ours(o: String) -> bool:
 	var s: = o.strip_edges().to_lower()

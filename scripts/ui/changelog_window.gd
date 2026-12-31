@@ -36,7 +36,7 @@ extends Control
 signal closed
 
 const Scroll: = preload("res://scripts/ui/mall_scroll.gd")
-const BASE_URL: = "https://hag.elsaidy.org"
+const BASE_URL: = "https://sro.elsaidy.org"
 const LOCAL_DIR: = "res://assets/changelog/"
 const CFG: = "user://settings.cfg"
 const MAX_W: = 760.0

@@ -3,6 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://ccgulj81yt1fe"
+path.s3tc="res://.godot/imported/boot_splash.png-50586f3c4eed472ed91d7e462defd736.s3tc.ctex"
 path.etc2="res://.godot/imported/boot_splash.png-50586f3c4eed472ed91d7e462defd736.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
@@ -12,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://rc_assets/boot_splash.png"
-dest_files=["res://.godot/imported/boot_splash.png-50586f3c4eed472ed91d7e462defd736.etc2.ctex"]
+dest_files=["res://.godot/imported/boot_splash.png-50586f3c4eed472ed91d7e462defd736.s3tc.ctex", "res://.godot/imported/boot_splash.png-50586f3c4eed472ed91d7e462defd736.etc2.ctex"]
 
 [params]
 

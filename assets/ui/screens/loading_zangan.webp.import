@@ -3,6 +3,7 @@
 importer="texture"
 type="CompressedTexture2D"
 uid="uid://b4vs6j5f8hs4d"
+path.s3tc="res://.godot/imported/loading_zangan.webp-e2ebc492d96bd97f4eff272b75d9b724.s3tc.ctex"
 path.etc2="res://.godot/imported/loading_zangan.webp-e2ebc492d96bd97f4eff272b75d9b724.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
@@ -12,7 +13,7 @@ metadata={
 [deps]
 
 source_file="res://assets/ui/screens/loading_zangan.webp"
-dest_files=["res://.godot/imported/loading_zangan.webp-e2ebc492d96bd97f4eff272b75d9b724.etc2.ctex"]
+dest_files=["res://.godot/imported/loading_zangan.webp-e2ebc492d96bd97f4eff272b75d9b724.s3tc.ctex", "res://.godot/imported/loading_zangan.webp-e2ebc492d96bd97f4eff272b75d9b724.etc2.ctex"]
 
 [params]
 

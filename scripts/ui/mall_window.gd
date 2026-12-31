@@ -54,7 +54,7 @@ const FALLBACK: = "res://data/mall_catalog.json"
 
 const API: = "/api/v1/public/mall?client=godot"
 const COIN: = "res://assets/icons/silk_gold.png"
-const BASE_URL: = "https://hag.elsaidy.org"
+const BASE_URL: = "https://sro.elsaidy.org"
 const WARN: = Color("#ff9b6a")
 const OKC: = Color("#5dbb63")
 const ARM: = Color(0.62, 0.2, 0.16)

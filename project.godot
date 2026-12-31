@@ -12,7 +12,8 @@ _custom_features="lite"
 
 [application]
 
-config/name="JOB SRO NATIVE TRIAL"
+config/name="OpenSRO Android"
+config/version="0.4.0"
 run/main_scene="res://scenes/boot.tscn"
 run/main_loop_type="JobsroTree"
 config/quit_on_go_back=false
@@ -54,15 +55,17 @@ texture={
 
 pointing/emulate_touch_from_mouse=true
 
-[jobsro]
+[opensro]
 
-server/origin="https://hag.elsaidy.org"
-server/origin.staging="https://hag.elsaidy.org"
+server/origin="https://sro.elsaidy.org"
+server/target_version="v1.150 (Legend III)"
+server/max_level=90
+server/protocol=35
 
 [rendering]
 
 textures/canvas_textures/default_texture_filter=2
-rendering_device/fallback_to_opengl3=false
+rendering_device/fallback_to_opengl3=true
 renderer/rendering_method="mobile"
 textures/vram_compression/import_etc2_astc=true
 lights_and_shadows/directional_shadow/size=2048
@@ -70,3 +73,7 @@ scaling_3d/scale=0.5
 limits/global_shader_variables/buffer_size=262144
 environment/defaults/default_clear_color=Color(0.55, 0.68, 0.82, 1)
 rendering_device/fallback_to_opengl3.cloud=true
+
+[network]
+
+limits/websocket_client/max_queued_packets=8192

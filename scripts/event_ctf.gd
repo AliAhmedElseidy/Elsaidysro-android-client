@@ -760,11 +760,11 @@ func dev(a: PackedStringArray) -> void :
 			on_frame(MSG.s_list, {F.events: [
 				{F.id: "sook_ctf", F.type: TYPE_SOOK, F.name: "Capture the Flag", F.enabled: true, F.state: "registration", 
 					F.starts_at: now + 300000.0, F.next_at: now + 7500000.0, F.registered: 7, F.registered_me: false, 
-					F.entry: {F.min_level: 20, F.max_level: 140, F.max_players: 32, F.fee: {F.fee_type: "gold", F.fee_amount: 0}, F.party: "allowed"}, 
+					F.entry: {F.min_level: 20, F.max_level: 90, F.max_players: 32, F.fee: {F.fee_type: "gold", F.fee_amount: 0}, F.party: "allowed"}, 
 					F.match_sec: 1200}, 
 				{F.id: "ctf_default", F.type: TYPE_CTF, F.name: "Capture the Flag (Battle Arena)", F.enabled: true, F.state: "idle", 
 					F.next_at: now + 5400000.0, F.registered: 0, F.registered_me: false, 
-					F.entry: {F.min_level: 20, F.max_level: 140, F.arena: "S", F.max_players: 16, F.fee: {F.fee_type: "gold", F.fee_amount: 100000}}, 
+					F.entry: {F.min_level: 20, F.max_level: 90, F.arena: "S", F.max_players: 16, F.fee: {F.fee_type: "gold", F.fee_amount: 100000}}, 
 					F.match_sec: 900, F.captures_to_win: 3}, 
 				{F.id: "survival_default", F.type: TYPE_SURVIVAL, F.name: "Survival Arena", F.enabled: true, F.state: "idle", 
 					F.registered: 0, F.entry: {F.min_level: 30, F.max_players: 12}}]})
