@@ -231,6 +231,7 @@ func _bb_line(tag: String) -> void :
 
 
 func p20j_event(text: String) -> void :
+	if not is_inside_tree(): return
 	var net = get_node_or_null("/root/Net")
 	if net == null or not net.has_method("is_dev") or not net.is_dev():
 		return

@@ -1,5 +1,7 @@
 # Godot generated files
 .godot/
+/generated/
+/build-logs/
 .import/
 .export/
 .cache/
@@ -34,3 +36,6 @@ releases/*.aab
 .env.*
 test_credentials*
 *.local.cfg
+
+__pycache__/
+*.pyc

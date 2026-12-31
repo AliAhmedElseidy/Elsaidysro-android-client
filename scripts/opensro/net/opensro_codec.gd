@@ -295,3 +295,56 @@ static func decode_native_movement(payload: PackedByteArray) -> Dictionary:
 			"z": float(payload.decode_s16(11)),
 		}
 	return out
+
+
+## Native 0x33A6: object ID, flags, update mask, then the selected u32 values.
+static func decode_vitals(payload: PackedByteArray) -> Dictionary:
+	if payload.size() < 7: return {"ok":false}
+	var mask := payload.decode_u8(6)
+	if mask == 0 or (mask & ~3) != 0: return {"ok":false}
+	var expected := 7 + (4 if mask & 1 else 0) + (4 if mask & 2 else 0)
+	if payload.size() != expected: return {"ok":false}
+	var result := {"ok":true, "gid":payload.decode_u32(0)}
+	var offset := 7
+	if mask & 1:
+		result["hp"] = payload.decode_u32(offset)
+		offset += 4
+	if mask & 2: result["mp"] = payload.decode_u32(offset)
+	return result
+
+
+## Plain All chat, v1.150 0x7367. Text is counted in UTF-16 code units.
+static func encode_all_chat(text: String) -> PackedByteArray:
+	var bytes := text.to_utf16_buffer()
+	if bytes.is_empty() or bytes.size() > 200:
+		return PackedByteArray()
+	var payload := PackedByteArray()
+	payload.resize(4)
+	payload.encode_u8(0, 1)
+	payload.encode_u8(1, 255)
+	payload.encode_u16(2, bytes.size() / 2)
+	payload.append_array(bytes)
+	return encode_frame(0x7367, payload)
+
+## Named broadcasts (whisper, party, guild, global, union) and GID broadcasts.
+static func decode_chat_line(payload: PackedByteArray) -> Dictionary:
+	if payload.size() < 7: return {}
+	var kind := payload.decode_u8(0)
+	var offset := 1
+	var sender := ""
+	if kind in [1, 3]:
+		sender = "#%d" % payload.decode_u32(offset)
+		offset += 4
+	elif kind in [2, 4, 5, 6, 11, 16]:
+		var n := payload.decode_u16(offset)
+		offset += 2
+		if n > 127 or offset + n + 2 > payload.size(): return {}
+		sender = payload.slice(offset, offset + n).get_string_from_utf8()
+		offset += n
+	else: return {}
+	if offset + 2 > payload.size(): return {}
+	var units := payload.decode_u16(offset)
+	offset += 2
+	if units > 100 or offset + units * 2 > payload.size(): return {}
+	return {"kind":kind,"sender":sender,
+		"text":payload.slice(offset, offset + units * 2).get_string_from_utf16()}

@@ -90,58 +90,28 @@ func lookup_bundle_path(region_id: int) -> String:
 
 
 func load_region(region_id: int) -> void:
-	var ok := await ensure_catalog()
-	if not ok:
-		region_load_failed.emit(region_id, "Failed to load region catalog")
-		return
-
-	var bundle_path := lookup_bundle_path(region_id)
-	if bundle_path.is_empty():
-		region_load_failed.emit(region_id, "No bundle listed for %s" % OpenSROConstants.region_hex(region_id))
-		return
-
-	var cache_path := "%s/region-%04x.json" % [CACHE_DIR, region_id & 0xFFFF]
-	var text := ""
-	if FileAccess.file_exists(cache_path):
-		text = FileAccess.get_file_as_string(cache_path)
-	else:
-		var url := OpenSROConstants.build_asset_url(base_url, bundle_path)
-		if logger != null:
-			logger.info("WORLD", "Downloading live v1.150 region %s: %s" % [OpenSROConstants.region_hex(region_id), url])
-		text = await _fetch_text(url)
-		if text.is_empty():
-			region_load_failed.emit(region_id, "Download failed for %s" % bundle_path)
-			return
-		var f := FileAccess.open(cache_path, FileAccess.WRITE)
-		if f != null:
-			f.store_string(text)
-			f.close()
-
-	var j := JSON.new()
-	if j.parse(text) != OK or typeof(j.data) != TYPE_DICTIONARY:
-		region_load_failed.emit(region_id, "Invalid region JSON for %s" % OpenSROConstants.region_hex(region_id))
-		return
-
-	var data: Dictionary = j.data
-	var terrain: Variant = data.get("terrain", null)
-	if typeof(terrain) != TYPE_DICTIONARY or not terrain.has("blocks"):
-		region_load_failed.emit(region_id, "Region %s has no outdoor terrain blocks" % OpenSROConstants.region_hex(region_id))
-		return
-
-	var built := _build_terrain_node(region_id, data)
-	if built["node"] == null:
-		region_load_failed.emit(region_id, "Could not triangulate terrain for %s" % OpenSROConstants.region_hex(region_id))
-		return
-
-	if logger != null:
-		logger.info("WORLD", "Built real v1.150 3D terrain for %s (verts=%d, minY=%.1f, maxY=%.1f, objects=%d)" % [
-			OpenSROConstants.region_hex(region_id),
-			int(built["meta"].get("vertices", 0)),
-			float(built["meta"].get("min_y", 0.0)),
-			float(built["meta"].get("max_y", 0.0)),
-			int(built["meta"].get("object_count", 0)),
-		])
-	region_mesh_ready.emit(region_id, built["node"], built["meta"])
+	var directory := "res://generated/jangan"
+	if region_id != 0x61a8:
+		directory += "/regions/%04x" % region_id
+	var local_path := directory + "/region.json"
+	if FileAccess.file_exists(local_path):
+		var local: Variant = JSON.parse_string(FileAccess.get_file_as_string(local_path))
+		if local is Dictionary and int(local.get("regionId", -1)) == region_id:
+			var blocks: Array = []
+			for b: Dictionary in local.get("blocks", []):
+				blocks.append({"blockX": b["x"], "blockZ": b["z"], "heights": b["h"]})
+			var built := _build_terrain_node(region_id, {"terrain": {"blocks": blocks},
+				"local_texture": directory + "/terrain.png",
+				"objects": {"placementCount": local["placements"].size()}})
+			if built["node"] != null:
+				var scenery := Node3D.new()
+				scenery.name = "JanganScenery"
+				built["node"].add_child(scenery)
+				built["meta"]["scenery"] = OpenSROStaticWorld.add_objects(scenery, local, directory)
+				region_mesh_ready.emit(region_id, built["node"], built["meta"])
+				return
+	region_load_failed.emit(region_id, "Native scenery is unavailable for this region")
+	return
 
 
 ## Sample terrain height in SRO world units for local (x, z) inside [0, 1920].
@@ -210,6 +180,8 @@ func _build_terrain_node(region_id: int, bundle: Dictionary) -> Dictionary:
 	var verts := PackedVector3Array()
 	var normals := PackedVector3Array()
 	var colors := PackedColorArray()
+	var uvs := PackedVector2Array()
+	uvs.resize(total_verts)
 	verts.resize(total_verts)
 	normals.resize(total_verts)
 	colors.resize(total_verts)
@@ -218,6 +190,7 @@ func _build_terrain_node(region_id: int, bundle: Dictionary) -> Dictionary:
 	for gz in FULL_VERTS_AXIS:
 		for gx in FULL_VERTS_AXIS:
 			var h := height_grid[gz * FULL_VERTS_AXIS + gx]
+			uvs[gz * FULL_VERTS_AXIS + gx] = Vector2(float(gx), float(gz)) / float(FULL_VERTS_AXIS - 1)
 			verts[gz * FULL_VERTS_AXIS + gx] = Vector3(float(gx) * step, h * s, float(gz) * step)
 			# Central difference normal
 			var hl := height_grid[gz * FULL_VERTS_AXIS + maxi(0, gx - 1)]
@@ -259,13 +232,19 @@ func _build_terrain_node(region_id: int, bundle: Dictionary) -> Dictionary:
 	arr[Mesh.ARRAY_VERTEX] = verts
 	arr[Mesh.ARRAY_NORMAL] = normals
 	arr[Mesh.ARRAY_COLOR] = colors
+	arr[Mesh.ARRAY_TEX_UV] = uvs
 	arr[Mesh.ARRAY_INDEX] = indices
 
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 	var mat := StandardMaterial3D.new()
-	mat.vertex_color_use_as_albedo = true
+	var texture_path := str(bundle.get("local_texture", ""))
+	if not texture_path.is_empty():
+		mat.albedo_texture = load(texture_path) as Texture2D
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	else:
+		mat.vertex_color_use_as_albedo = true
 	mat.roughness = 0.92
 	mat.metallic = 0.0
 	mesh.surface_set_material(0, mat)

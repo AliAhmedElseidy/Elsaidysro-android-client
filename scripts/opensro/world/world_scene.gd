@@ -18,8 +18,6 @@ var preview_mode: bool = false
 
 var _region_loader: OpenSRORegionLoader
 var _terrain_holder: Node3D
-var _fallback_ground: MeshInstance3D
-var _fallback_body: StaticBody3D
 var _player: OpenSROEntityAvatar
 var _marker: MeshInstance3D
 var _camera_pivot: Node3D
@@ -32,12 +30,15 @@ var _sro_y: float = 0.0
 var _sro_z: float = 960.0
 var _heading_rad: float = 0.0
 var _walk_speed_sro: float = OpenSROConstants.DEFAULT_RUN_SPEED
+var _model_codename: String = ""
 var _char_name: String = "Preview"
 var _char_level: int = 1
 var _hp: int = 100
 var _max_hp: int = 100
 var _mp: int = 100
 var _max_mp: int = 100
+var _hud_tick := 0.0
+var _game_ready_sent := false
 var _has_real_terrain: bool = false
 var _terrain_status: String = "Loading terrain..."
 
@@ -69,6 +70,8 @@ var _joy_knob: Control = null
 var _joy_base: Control = null
 
 # HUD nodes
+var _game_hud: OpenSROGameHUD
+var _model_items: Array = []
 var _hud_layer: CanvasLayer
 var _banner_label: Label
 var _stats_label: Label
@@ -88,6 +91,8 @@ func configure(p_session: OpenSROSession, player_state: Dictionary, is_preview: 
 	var angle_word := int(player_state.get("angle", 0))
 	_heading_rad = OpenSROCodec.heading_word_to_radians(angle_word)
 	_walk_speed_sro = maxf(10.0, float(player_state.get("runSpeed", OpenSROConstants.DEFAULT_RUN_SPEED)))
+	_model_items = player_state.get("items", [])
+	_model_codename = str(player_state.get("modelCodename", ""))
 	_char_name = str(player_state.get("name", "Preview"))
 	_char_level = OpenSROConstants.clamp_level(int(player_state.get("level", 1)))
 	_hp = int(player_state.get("hp", 100))
@@ -98,7 +103,6 @@ func configure(p_session: OpenSROSession, player_state: Dictionary, is_preview: 
 
 func _ready() -> void:
 	_build_environment()
-	_build_fallback_ground()
 	_build_entities()
 	_build_camera()
 	_build_hud()
@@ -106,6 +110,8 @@ func _ready() -> void:
 	if session != null:
 		session.movement_receipt_received.connect(_on_movement_receipt)
 		session.native_movement_received.connect(_on_native_movement)
+		session.vitals_received.connect(_on_vitals)
+		session.chat_received.connect(_on_chat)
 
 	_region_loader = OpenSRORegionLoader.new()
 	if session != null:
@@ -152,31 +158,10 @@ func _build_environment() -> void:
 	add_child(_terrain_holder)
 
 
-func _build_fallback_ground() -> void:
-	var size := OpenSROConstants.REGION_SIZE * OpenSROConstants.WORLD_TO_GODOT
-	var pm := PlaneMesh.new()
-	pm.size = Vector2(size, size)
-	_fallback_ground = MeshInstance3D.new()
-	_fallback_ground.mesh = pm
-	_fallback_ground.position = Vector3(size * 0.5, -0.02, size * 0.5)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.24, 0.27, 0.19)
-	mat.roughness = 0.95
-	_fallback_ground.material_override = mat
-	add_child(_fallback_ground)
-
-	_fallback_body = StaticBody3D.new()
-	var col := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(size, 0.2, size)
-	col.shape = box
-	col.position = Vector3(size * 0.5, -0.12, size * 0.5)
-	_fallback_body.add_child(col)
-	add_child(_fallback_body)
-
-
 func _build_entities() -> void:
 	_player = OpenSROEntityAvatar.new(_char_name, _char_level, true)
+	_player.set_model(_model_codename)
+	_player.set_equipment(_model_items, _model_codename)
 	add_child(_player)
 
 	# Tap-to-move destination marker
@@ -215,85 +200,19 @@ func _build_hud() -> void:
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_hud_layer.add_child(root)
 
-	# Top-left character & status panel
-	var card := PanelContainer.new()
-	card.position = Vector2(14, 14)
-	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.05, 0.045, 0.04, 0.84)
-	sb.border_color = Color(0.86, 0.68, 0.28, 0.65)
-	sb.set_border_width_all(1)
-	sb.set_corner_radius_all(8)
-	sb.content_margin_left = 12
-	sb.content_margin_right = 12
-	sb.content_margin_top = 8
-	sb.content_margin_bottom = 8
-	card.add_theme_stylebox_override("panel", sb)
-	root.add_child(card)
-
-	var cv := VBoxContainer.new()
-	cv.add_theme_constant_override("separation", 4)
-	card.add_child(cv)
-
-	_banner_label = Label.new()
-	_banner_label.add_theme_font_size_override("font_size", 11)
-	_banner_label.text = "PREVIEW MODE (NOT CONNECTED TO SERVER)" if preview_mode else "LIVE SERVER CONFIRMED · OP_ENTER_WORLD_RESULT ok=1"
-	_banner_label.add_theme_color_override("font_color", Color(0.98, 0.76, 0.28) if preview_mode else Color(0.32, 0.88, 0.56))
-	cv.add_child(_banner_label)
-
-	_stats_label = Label.new()
-	_stats_label.add_theme_font_size_override("font_size", 15)
-	_stats_label.add_theme_color_override("font_color", Color(0.96, 0.93, 0.86))
-	cv.add_child(_stats_label)
-
-	_hp_bar = ProgressBar.new()
-	_hp_bar.custom_minimum_size = Vector2(230, 12)
-	_hp_bar.show_percentage = false
-	var hpf := StyleBoxFlat.new()
-	hpf.bg_color = Color(0.78, 0.18, 0.16)
-	_hp_bar.add_theme_stylebox_override("fill", hpf)
-	cv.add_child(_hp_bar)
-
-	_mp_bar = ProgressBar.new()
-	_mp_bar.custom_minimum_size = Vector2(230, 10)
-	_mp_bar.show_percentage = false
-	var mpf := StyleBoxFlat.new()
-	mpf.bg_color = Color(0.18, 0.44, 0.82)
-	_mp_bar.add_theme_stylebox_override("fill", mpf)
-	cv.add_child(_mp_bar)
-
-	_coords_label = Label.new()
-	_coords_label.add_theme_font_size_override("font_size", 11)
-	_coords_label.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
-	cv.add_child(_coords_label)
-
-	_net_label = Label.new()
-	_net_label.add_theme_font_size_override("font_size", 11)
-	_net_label.add_theme_color_override("font_color", Color(0.78, 0.74, 0.66))
-	cv.add_child(_net_label)
-
-	# Top-right buttons (Zoom, Log, Exit)
-	var btns := HBoxContainer.new()
-	btns.anchor_left = 1.0
-	btns.anchor_right = 1.0
-	btns.offset_left = -280
-	btns.offset_right = -14
-	btns.offset_top = 14
-	btns.offset_bottom = 54
-	btns.add_theme_constant_override("separation", 6)
-	root.add_child(btns)
-
-	for spec in [
-		["+", func(): _cam_dist = maxf(6.0, _cam_dist - 3.0)],
-		["-", func(): _cam_dist = minf(38.0, _cam_dist + 3.0)],
-		["Log", func(): toggle_log_requested.emit()],
-		["Exit", func(): exit_requested.emit()],
-	]:
-		var b := Button.new()
-		b.text = spec[0]
-		b.custom_minimum_size = Vector2(56 if spec[0].length() > 1 else 44, 38)
-		b.pressed.connect(spec[1])
-		btns.add_child(b)
+	_game_hud = OpenSROGameHUD.new()
+	root.add_child(_game_hud)
+	_game_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_game_hud.chat_submitted.connect(_send_chat)
+	# Session controls remain separate from the original game interface.
+	var controls := HBoxContainer.new()
+	controls.position = Vector2(350, 12)
+	root.add_child(controls)
+	for spec in [["Log", func(): toggle_log_requested.emit()], ["Exit", func(): exit_requested.emit()]]:
+		var button := Button.new()
+		button.text = spec[0]
+		button.pressed.connect(spec[1])
+		controls.add_child(button)
 
 	# Bottom-left virtual thumbstick visual
 	var joy_panel := Panel.new()
@@ -345,9 +264,13 @@ func _on_region_ready(rid: int, node: Node3D, meta: Dictionary) -> void:
 	for c in _terrain_holder.get_children():
 		c.queue_free()
 	_terrain_holder.add_child(node)
-	_fallback_ground.visible = false
-	_fallback_body.process_mode = Node.PROCESS_MODE_DISABLED
 	_has_real_terrain = true
+	if not preview_mode and session != null and not _game_ready_sent:
+		_game_ready_sent = session.ws.send_game_ready() == OK
+	var path := "res://generated/jangan"
+	if rid != 0x61a8: path += "/regions/%04x" % rid
+	if _game_hud != null and ResourceLoader.exists(path + "/terrain.png"):
+		_game_hud.set_terrain(load(path + "/terrain.png") as Texture2D)
 	_terrain_status = "Real v1.150 terrain %s (%d objs)" % [
 		OpenSROConstants.region_hex(rid), int(meta.get("object_count", 0))
 	]
@@ -358,7 +281,7 @@ func _on_region_ready(rid: int, node: Node3D, meta: Dictionary) -> void:
 
 func _on_region_failed(rid: int, reason: String) -> void:
 	_has_real_terrain = false
-	_terrain_status = "Fallback plane (%s: %s)" % [OpenSROConstants.region_hex(rid), reason]
+	_terrain_status = "Region unavailable (%s: %s)" % [OpenSROConstants.region_hex(rid), reason]
 	_update_hud()
 
 
@@ -481,8 +404,7 @@ func _process(delta: float) -> void:
 		var right := cam_basis.x
 		var move_dir := (right * input_vec.x - forward * input_vec.y).normalized()
 		var step := _walk_speed_sro * delta
-		_sro_x = clampf(_sro_x + move_dir.x * step, 0.0, OpenSROConstants.REGION_SIZE - 1.0)
-		_sro_z = clampf(_sro_z + move_dir.z * step, 0.0, OpenSROConstants.REGION_SIZE - 1.0)
+		_advance_position(move_dir.x * step, move_dir.z * step)
 		_heading_rad = atan2(move_dir.z, move_dir.x)
 		moving = true
 
@@ -507,8 +429,7 @@ func _process(delta: float) -> void:
 			_has_goal = false
 			_marker.visible = false
 		else:
-			_sro_x += (dx / dist) * step
-			_sro_z += (dz / dist) * step
+			_advance_position((dx / dist) * step, (dz / dist) * step)
 			_heading_rad = atan2(dz, dx)
 			moving = true
 	elif _was_dir_walking and not preview_mode and session != null:
@@ -520,15 +441,37 @@ func _process(delta: float) -> void:
 	_player.is_moving = moving
 	_sync_player_transform()
 	_update_camera_transform()
-	_update_hud()
+	_hud_tick += delta
+	if _hud_tick >= 0.1:
+		_hud_tick = 0.0
+		_update_hud()
 
+
+func _advance_position(dx: float, dz: float) -> void:
+	var x := _sro_x + dx
+	var z := _sro_z + dz
+	var sx := int(floor(x / OpenSROConstants.REGION_SIZE))
+	var sz := int(floor(z / OpenSROConstants.REGION_SIZE))
+	if sx != 0 or sz != 0:
+		var next := OpenSROConstants.make_region_id(OpenSROConstants.sector_x(_region_id) + sx,
+			OpenSROConstants.sector_y(_region_id) + sz)
+		var path := "res://generated/jangan/regions/%04x/region.json" % next
+		if next == 0x61a8: path = "res://generated/jangan/region.json"
+		if FileAccess.file_exists(path):
+			_region_id = next
+			_sro_x = fposmod(x, OpenSROConstants.REGION_SIZE)
+			_sro_z = fposmod(z, OpenSROConstants.REGION_SIZE)
+			_region_loader.load_region(next)
+			return
+	_sro_x = clampf(x, 0.0, OpenSROConstants.REGION_SIZE - 1.0)
+	_sro_z = clampf(z, 0.0, OpenSROConstants.REGION_SIZE - 1.0)
 
 func _sync_player_transform() -> void:
 	if _player == null:
 		return
 	var s := OpenSROConstants.WORLD_TO_GODOT
 	_player.position = Vector3(_sro_x * s, _sro_y * s, _sro_z * s)
-	_player.rotation.y = -_heading_rad + PI * 0.5
+	_player.rotation.y = lerp_angle(_player.rotation.y, -_heading_rad + PI * 0.5, minf(1.0, get_process_delta_time() * 12.0))
 
 
 func _update_camera_transform() -> void:
@@ -539,6 +482,23 @@ func _update_camera_transform() -> void:
 	_camera.position = Vector3(0.0, 0.0, _cam_dist)
 
 
+func _send_chat(text: String) -> void:
+	if session == null or preview_mode or session.ws.send_all_chat(text) != OK:
+		_game_hud.add_chat({"sender":"System","text":"Chat unavailable"})
+
+func _on_chat(line: Dictionary) -> void:
+	if _game_hud != null and str(line.get("sender","")) != _char_name:
+		_game_hud.add_chat(line)
+
+func _on_vitals(v: Dictionary) -> void:
+	if bool(v.get("base", false)):
+		_max_hp = maxi(1, int(v.get("maxHp", _max_hp)))
+		_max_mp = maxi(1, int(v.get("maxMp", _max_mp)))
+	elif int(v.get("gid", -1)) == session.local_gid:
+		_hp = int(v.get("hp", _hp))
+		_mp = int(v.get("mp", _mp))
+	_update_hud()
+
 func _on_movement_receipt(receipt: Dictionary) -> void:
 	if bool(receipt.get("accepted", false)):
 		_move_acks_ok += 1
@@ -546,10 +506,13 @@ func _on_movement_receipt(receipt: Dictionary) -> void:
 		if typeof(world) == TYPE_DICTIONARY:
 			var sp: Variant = world.get("spawn", null)
 			if typeof(sp) == TYPE_DICTIONARY:
+				var previous_region := _region_id
 				_region_id = int(sp.get("regionId", _region_id))
 				_sro_x = float(sp.get("x", _sro_x))
 				_sro_y = float(sp.get("y", _sro_y))
 				_sro_z = float(sp.get("z", _sro_z))
+				if previous_region != _region_id:
+					_region_loader.load_region(_region_id)
 				_last_move_msg = "ACK ok#%d" % _move_acks_ok
 	else:
 		_move_acks_err += 1
@@ -561,26 +524,18 @@ func _on_native_movement(mv: Dictionary) -> void:
 		return
 	if int(mv.get("gid", 0)) == session.local_gid and bool(mv.get("sourced", false)):
 		var f: Dictionary = mv.get("from", {})
+		var previous_region := _region_id
 		_region_id = int(f.get("regionId", _region_id))
 		_sro_x = float(f.get("x", _sro_x))
 		_sro_y = float(f.get("y", _sro_y))
 		_sro_z = float(f.get("z", _sro_z))
+		if previous_region != _region_id: _region_loader.load_region(_region_id)
 
 
 func _update_hud() -> void:
-	if _stats_label == null:
-		return
-	_stats_label.text = "%s · Lv.%d / %d (%s)" % [
-		_char_name, _char_level, OpenSROConstants.MAX_LEVEL, OpenSROConstants.TARGET_VERSION
-	]
-	_hp_bar.max_value = _max_hp
-	_hp_bar.value = _hp
-	_mp_bar.max_value = _max_mp
-	_mp_bar.value = _mp
-	_coords_label.text = "Region %s · (%.1f, %.1f, %.1f) · %s" % [
-		OpenSROConstants.region_hex(_region_id), _sro_x, _sro_y, _sro_z, _terrain_status
-	]
-	if preview_mode:
-		_net_label.text = "Move: %s (offline preview)" % _last_move_msg
-	else:
-		_net_label.text = "Move: %s · acks ok=%d err=%d" % [_last_move_msg, _move_acks_ok, _move_acks_err]
+	if _game_hud == null: return
+	_game_hud.update_state({"name": _char_name, "level": _char_level,
+		"hp": _hp, "maxHp": _max_hp, "mp": _mp, "maxMp": _max_mp,
+		"regionId": _region_id, "x": _sro_x, "z": _sro_z,
+		"modelCodename": _model_codename, "items": _model_items,
+		"status": ("Offline preview" if preview_mode else "") if _has_real_terrain else _terrain_status})

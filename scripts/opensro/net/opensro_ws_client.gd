@@ -14,6 +14,8 @@ signal enter_world_result_received(result: Dictionary)
 signal sidecar_received(info: Dictionary)
 signal movement_receipt_received(receipt: Dictionary)
 signal native_movement_received(mv: Dictionary)
+signal vitals_received(vitals: Dictionary)
+signal chat_received(line: Dictionary)
 signal world_frame_received(opcode: int, byte_len: int)
 signal bye_received(reason_code: int, reason_name: String)
 
@@ -32,6 +34,7 @@ var _frames_received: int = 0
 var _bytes_received: int = 0
 var _opcode_counts: Dictionary = {}
 var _move_seq: int = 0
+var _pending_chat := ""
 
 
 func connect_transport(ws_url: String, admission_token: String) -> Error:
@@ -122,6 +125,18 @@ func send_steer_heading(heading_word: int) -> Error:
 	b.encode_u16(0, clampi(heading_word, 0, 65535))
 	return _ws.send(OpenSROCodec.encode_frame(OpenSROConstants.OP_STEER_REQ, b), WebSocketPeer.WRITE_MODE_BINARY)
 
+
+func send_all_chat(text: String) -> Error:
+	if not is_socket_open() or not _welcomed or not _pending_chat.is_empty(): return ERR_UNAVAILABLE
+	var frame := OpenSROCodec.encode_all_chat(text)
+	if frame.is_empty(): return ERR_INVALID_PARAMETER
+	var err := _ws.send(frame, WebSocketPeer.WRITE_MODE_BINARY)
+	if err == OK: _pending_chat = text
+	return err
+
+func send_game_ready() -> Error:
+	if not is_socket_open() or not _welcomed: return ERR_UNAVAILABLE
+	return _ws.send(OpenSROCodec.encode_frame(0x3012), WebSocketPeer.WRITE_MODE_BINARY)
 
 func send_stop_move() -> Error:
 	if not is_socket_open() or not _welcomed:
@@ -277,6 +292,26 @@ func _handle_binary_frame(raw: PackedByteArray) -> void:
 				movement_receipt_received.emit(receipt)
 			elif logger != null:
 				logger.warn("WS", "Bad OP_PREDICTED_MOVE_RESULT: %s" % str(receipt.get("error", "")))
+
+		0x3667:
+			var line := OpenSROCodec.decode_chat_line(payload)
+			if not line.is_empty(): chat_received.emit(line)
+
+		0xB367:
+			if payload.size() >= 3 and not _pending_chat.is_empty():
+				if payload.decode_u8(0) == 1 and payload.decode_u8(1) == 1 and payload.decode_u8(2) == 255:
+					chat_received.emit({"kind":1,"sender":"You","text":_pending_chat})
+				elif payload.decode_u8(0) == 2:
+					chat_received.emit({"kind":0,"sender":"System","text":"Chat rejected"})
+				_pending_chat = ""
+
+		OpenSROConstants.OP_VITALS_UPDATE:
+			var vitals := OpenSROCodec.decode_vitals(payload)
+			if vitals.get("ok", false): vitals_received.emit(vitals)
+
+		OpenSROConstants.OP_BASE_STATS:
+			if payload.size() == 36:
+				vitals_received.emit({"maxHp":payload.decode_u32(24), "maxMp":payload.decode_u32(28), "base":true})
 
 		OpenSROConstants.OP_MOVE_ACK:
 			var mv := OpenSROCodec.decode_native_movement(payload)

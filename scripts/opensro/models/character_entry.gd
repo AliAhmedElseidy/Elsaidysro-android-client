@@ -18,6 +18,7 @@ var model_codename: String = ""
 var worn_item_count: int = 0
 var avatar_count: int = 0
 var raw_spawn: Dictionary = {}
+var visual_items: Array = []
 
 
 static func from_dict(d: Dictionary) -> CharacterEntry:
@@ -42,6 +43,7 @@ static func from_dict(d: Dictionary) -> CharacterEntry:
 		var items: Variant = vl.get("items", [])
 		if typeof(items) == TYPE_ARRAY:
 			c.worn_item_count = items.size()
+			c.visual_items = items
 		var avatars: Variant = vl.get("avatars", [])
 		if typeof(avatars) == TYPE_ARRAY:
 			c.avatar_count = avatars.size()

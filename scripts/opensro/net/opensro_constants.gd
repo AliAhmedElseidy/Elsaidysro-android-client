@@ -68,6 +68,7 @@ const OP_STOP_REQ := 0x72F5 # C->S stop angular walk
 const OP_OBJECT_SOURCE_MOVE := 0x30E3 # S->C speed/move mode
 const OP_OBJECT_SOURCE_CORRECTION := 0xB2F5 # S->C authoritative move correction
 const OP_BASE_STATS := 0x343C # S->C max HP/MP/base stats
+const OP_VITALS_UPDATE := 0x33A6
 const OP_CURRENTS := 0x32B3 # S->C current vitals
 const OP_NOTICE_OR_CHAT := 0x3667
 

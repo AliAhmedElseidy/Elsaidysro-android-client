@@ -347,19 +347,20 @@ func _build_ui() -> void:
 func _open_preview_world() -> void:
 	var preview_state := {
 		"name": "PreviewHero",
+		"modelCodename": "CHAR_CH_MAN_ADVENTURER",
 		"level": 90,
 		"hp": 12450,
 		"maxHp": 12450,
 		"mp": 8420,
 		"maxMp": 8420,
-		"regionId": OpenSROConstants.PREVIEW_REGION_ID,
+		"regionId": 0x62a8,
 		"x": 960.0,
 		"y": 0.0,
 		"z": 960.0,
 		"angle": 0,
 		"runSpeed": OpenSROConstants.DEFAULT_RUN_SPEED,
 	}
-	session.logger.info("WORLD", "Opening offline 3D preview of Jangan region 0x61a8 (NOT connected to server)")
+	session.logger.info("WORLD", "Opening offline 3D preview of Jangan region 0x62a8 (NOT connected to server)")
 	_enter_3d_scene(preview_state, true)
 
 

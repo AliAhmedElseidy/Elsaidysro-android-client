@@ -25,6 +25,8 @@ signal world_entered(player_state: Dictionary)
 signal world_status_updated(stats: Dictionary)
 signal movement_receipt_received(receipt: Dictionary)
 signal native_movement_received(mv: Dictionary)
+signal vitals_received(vitals: Dictionary)
+signal chat_received(line: Dictionary)
 
 var logger: OpenSROLogger
 var http: OpenSROHttpClient
@@ -70,6 +72,8 @@ func _ready() -> void:
 	ws.world_frame_received.connect(_on_ws_world_frame)
 	ws.movement_receipt_received.connect(func(r): movement_receipt_received.emit(r))
 	ws.native_movement_received.connect(func(m): native_movement_received.emit(m))
+	ws.vitals_received.connect(func(v): vitals_received.emit(v))
+	ws.chat_received.connect(func(v): chat_received.emit(v))
 	ws.bye_received.connect(_on_ws_bye)
 	ws.socket_closed.connect(_on_ws_closed)
 	ws.socket_error.connect(_on_ws_error)
@@ -375,6 +379,8 @@ func _on_ws_enter_world_result(result: Dictionary) -> void:
 func _extract_local_player_state(dto: Dictionary) -> Dictionary:
 	var fallback_rid := selected_character.region_id if (selected_character != null and selected_character.region_id > 0) else OpenSROConstants.PREVIEW_REGION_ID
 	var state := {
+		"modelCodename": selected_character.model_codename if selected_character != null else "",
+		"items": selected_character.visual_items if selected_character != null else [],
 		"name": selected_character.name if selected_character != null else "Player",
 		"level": OpenSROConstants.clamp_level(selected_character.level if selected_character != null else 1),
 		"hp": int(dto.get("hp", selected_character.current_hp if selected_character != null else 100)),
