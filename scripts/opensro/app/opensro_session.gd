@@ -27,6 +27,9 @@ signal movement_receipt_received(receipt: Dictionary)
 signal native_movement_received(mv: Dictionary)
 signal vitals_received(vitals: Dictionary)
 signal chat_received(line: Dictionary)
+signal entity_spawned(row: Dictionary)
+signal entity_moved(row: Dictionary, correction: bool)
+signal entity_despawned(gid: int)
 
 var logger: OpenSROLogger
 var http: OpenSROHttpClient
@@ -74,6 +77,9 @@ func _ready() -> void:
 	ws.native_movement_received.connect(func(m): native_movement_received.emit(m))
 	ws.vitals_received.connect(func(v): vitals_received.emit(v))
 	ws.chat_received.connect(func(v): chat_received.emit(v))
+	ws.entity_spawned.connect(func(v): entity_spawned.emit(v))
+	ws.entity_moved.connect(func(v, c): entity_moved.emit(v, c))
+	ws.entity_despawned.connect(func(v): entity_despawned.emit(v))
 	ws.bye_received.connect(_on_ws_bye)
 	ws.socket_closed.connect(_on_ws_closed)
 	ws.socket_error.connect(_on_ws_error)

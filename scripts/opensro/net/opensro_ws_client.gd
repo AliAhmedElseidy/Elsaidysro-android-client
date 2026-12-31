@@ -16,6 +16,9 @@ signal movement_receipt_received(receipt: Dictionary)
 signal native_movement_received(mv: Dictionary)
 signal vitals_received(vitals: Dictionary)
 signal chat_received(line: Dictionary)
+signal entity_spawned(row: Dictionary)
+signal entity_moved(row: Dictionary, correction: bool)
+signal entity_despawned(gid: int)
 signal world_frame_received(opcode: int, byte_len: int)
 signal bye_received(reason_code: int, reason_name: String)
 
@@ -292,6 +295,17 @@ func _handle_binary_frame(raw: PackedByteArray) -> void:
 				movement_receipt_received.emit(receipt)
 			elif logger != null:
 				logger.warn("WS", "Bad OP_PREDICTED_MOVE_RESULT: %s" % str(receipt.get("error", "")))
+
+		0x30D7:
+			var row := OpenSROCodec.decode_entity_position(payload, "spawn")
+			if not row.is_empty(): entity_spawned.emit(row)
+
+		0x30E3, 0xB2F5:
+			var row := OpenSROCodec.decode_entity_position(payload, "move" if opcode == 0x30E3 else "correction")
+			if not row.is_empty(): entity_moved.emit(row, opcode == 0xB2F5)
+
+		0x36AB:
+			if payload.size() == 4: entity_despawned.emit(payload.decode_u32(0))
 
 		0x3667:
 			var line := OpenSROCodec.decode_chat_line(payload)

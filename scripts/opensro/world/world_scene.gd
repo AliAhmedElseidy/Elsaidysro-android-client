@@ -70,6 +70,7 @@ var _joy_knob: Control = null
 var _joy_base: Control = null
 
 # HUD nodes
+var _npcs: OpenSRORemoteNPCs
 var _game_hud: OpenSROGameHUD
 var _model_items: Array = []
 var _hud_layer: CanvasLayer
@@ -104,6 +105,9 @@ func configure(p_session: OpenSROSession, player_state: Dictionary, is_preview: 
 func _ready() -> void:
 	_build_environment()
 	_build_entities()
+	_npcs = OpenSRORemoteNPCs.new()
+	_npcs.origin_region = _region_id
+	add_child(_npcs)
 	_build_camera()
 	_build_hud()
 
@@ -112,6 +116,9 @@ func _ready() -> void:
 		session.native_movement_received.connect(_on_native_movement)
 		session.vitals_received.connect(_on_vitals)
 		session.chat_received.connect(_on_chat)
+		session.entity_spawned.connect(_npcs.spawn)
+		session.entity_moved.connect(_npcs.move)
+		session.entity_despawned.connect(_npcs.remove)
 
 	_region_loader = OpenSRORegionLoader.new()
 	if session != null:
@@ -261,6 +268,7 @@ func _build_hud() -> void:
 
 
 func _on_region_ready(rid: int, node: Node3D, meta: Dictionary) -> void:
+	if _npcs != null: _npcs.set_origin(rid)
 	for c in _terrain_holder.get_children():
 		c.queue_free()
 	_terrain_holder.add_child(node)

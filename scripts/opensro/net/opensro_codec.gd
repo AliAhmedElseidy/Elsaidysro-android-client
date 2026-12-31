@@ -348,3 +348,35 @@ static func decode_chat_line(payload: PackedByteArray) -> Dictionary:
 	if units > 100 or offset + units * 2 > payload.size(): return {}
 	return {"kind":kind,"sender":sender,
 		"text":payload.slice(offset, offset + units * 2).get_string_from_utf16()}
+
+## Prefixes of the native single-spawn and remote movement records.
+## The caller admits only references present in its local model catalog.
+static func decode_entity_position(p: PackedByteArray, layout: String) -> Dictionary:
+	var ref := 0
+	var gid := 0
+	var offset := 0
+	if layout == "spawn":
+		if p.size() < 24: return {}
+		ref = p.decode_u32(0)
+		gid = p.decode_u32(4)
+		offset = 8
+	elif layout == "move":
+		if p.size() != 20: return {}
+		gid = p.decode_u32(16)
+	elif layout == "correction":
+		if p.size() != 20: return {}
+		gid = p.decode_u32(0)
+		offset = 4
+	else: return {}
+	var x := p.decode_float(offset + 2)
+	var y := p.decode_float(offset + 6)
+	var z := p.decode_float(offset + 10)
+	if gid == 0 or not is_finite(x) or not is_finite(y) or not is_finite(z): return {}
+	var row := {"gid":gid,"ref":ref,"regionId":p.decode_u16(offset),
+		"x":x,"y":y,"z":z,"heading":p.decode_u16(offset + 14)}
+	# NPC create rows from the server have a sized UTF-8 name after the shared block.
+	if layout == "spawn" and p.size() >= 48:
+		var n := p.decode_u16(46)
+		if n <= 127 and 48 + n == p.size():
+			row["name"] = p.slice(48, 48 + n).get_string_from_utf8()
+	return row
