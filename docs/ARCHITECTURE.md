@@ -10,3 +10,7 @@ The lobby constructs OpenSROSession, which owns the HTTP and WebSocket clients. 
 The server repository is an external read-only reference. The client speaks Protocol 35 over the agent HTTP API and the transport WebSocket. Native gameplay frames are carried inside the transport envelope. Rendering assets are loaded from the app-private virtual asset store. Preview mode creates local state and cannot prove server acceptance.
 
 See [protocol mapping](PROTOCOL35_INTEGRATION.md), [feature status](FEATURE_STATUS_MATRIX.md), and [asset delivery](ASSETS_AND_DOWNLOADS.md).
+
+## v0.6.0 device observation
+
+The legacy JOBSRO PCK mount and the OpenSRO SROPACK2 virtual store are separate. The startup log explicitly disables the legacy mount. The observed lobby is awaiting authentication and character selection. See [device investigation](V060_DEVICE_INVESTIGATION.md) for the verified flow, evidence and uncertainties.
