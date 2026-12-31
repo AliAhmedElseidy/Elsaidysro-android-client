@@ -1,0 +1,41 @@
+{
+  "scope": "Tracked Android scripts vs current original working tree; byte comparisons, not behavioral equivalence",
+  "original_scripts": 218,
+  "android_scripts": 240,
+  "identical": 210,
+  "changed": [
+    "scripts/bench.gd",
+    "scripts/boot/boot.gd",
+    "scripts/boot/early_tree.gd",
+    "scripts/event_ctf.gd",
+    "scripts/net.gd",
+    "scripts/ui/changelog_window.gd",
+    "scripts/ui/mall_window.gd",
+    "scripts/ui/settings_window.gd"
+  ],
+  "android_only": [
+    "scripts/opensro/app/opensro_session.gd",
+    "scripts/opensro/assets/asset_boot.gd",
+    "scripts/opensro/assets/asset_catalog.gd",
+    "scripts/opensro/assets/asset_paths.gd",
+    "scripts/opensro/assets/asset_store.gd",
+    "scripts/opensro/models/character_entry.gd",
+    "scripts/opensro/net/opensro_codec.gd",
+    "scripts/opensro/net/opensro_constants.gd",
+    "scripts/opensro/net/opensro_http_client.gd",
+    "scripts/opensro/net/opensro_logger.gd",
+    "scripts/opensro/net/opensro_redactor.gd",
+    "scripts/opensro/net/opensro_ws_client.gd",
+    "scripts/opensro/ui/game_hud.gd",
+    "scripts/opensro/ui/main.gd",
+    "scripts/opensro/world/dungeon_region.gd",
+    "scripts/opensro/world/entity_avatar.gd",
+    "scripts/opensro/world/native_region.gd",
+    "scripts/opensro/world/region_loader.gd",
+    "scripts/opensro/world/remote_npcs.gd",
+    "scripts/opensro/world/static_world.gd",
+    "scripts/opensro/world/terrain_atlas.gd",
+    "scripts/opensro/world/world_scene.gd"
+  ],
+  "original_only": []
+}

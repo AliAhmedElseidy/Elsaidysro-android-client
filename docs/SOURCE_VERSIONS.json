@@ -1,0 +1,63 @@
+{
+  "schema_version": 1,
+  "last_checked_at": "2026-12-31T22:49:03.424364+00:00",
+  "last_checked_at_riyadh": "2027-01-01T01:49:03.424364+03:00",
+  "sources": {
+    "opensro": {
+      "path": "/opt/opensro/repo",
+      "repository": "https://github.com/opensro-dev/opensro",
+      "branch": "main",
+      "local_head": "621bf13bf54ab1a61212de8d35eb6431d28eaa37",
+      "local_commit_at": "2026-12-26T20:30:40+00:00",
+      "remote_head": "8fd6fe65859526ff7f14214bd0504cf0165b5751",
+      "remote_commit_at": "2026-12-31T22:36:33+00:00",
+      "previous_checked_commit": null,
+      "working_tree_changes": 0,
+      "local_to_remote_changed_paths": 1628,
+      "review_state": "Path comparison only; not integrated or tested",
+      "last_upstream_commit_at": "2026-12-31T22:36:33+00:00",
+      "changed_since_previous_check": null,
+      "reviewed": true,
+      "adapted": false,
+      "integrated": false,
+      "tested": false,
+      "review_notes": "local snapshot only; remote path comparison"
+    },
+    "jobsro": {
+      "path": "/opt/GITHUB_IMPORT/Elsaidysro-android",
+      "repository": "https://github.com/AliAhmedElseidy/Elsaidysro-android",
+      "branch": "main",
+      "local_head": "2cc89fccb6d6fa18a61ed51a413a19e3f43d8287",
+      "local_commit_at": "2026-12-31T12:26:50+00:00",
+      "remote_head": "2cc89fccb6d6fa18a61ed51a413a19e3f43d8287",
+      "remote_commit_at": "2026-12-31T12:26:50+00:00",
+      "previous_checked_commit": null,
+      "working_tree_changes": 12,
+      "last_upstream_commit_at": "2026-12-31T12:26:50+00:00",
+      "changed_since_previous_check": null,
+      "reviewed": false,
+      "adapted": false,
+      "integrated": false,
+      "tested": false
+    },
+    "android": {
+      "path": "/opt/opensro-android-client",
+      "repository": "https://github.com/AliAhmedElseidy/Elsaidysro-android-client",
+      "branch": "milestone/opensro-runtime-assets",
+      "local_head": "ce82e95bc9e4317ed3a37fb30489a1d898344240",
+      "local_commit_at": "2026-12-31T21:49:07+00:00",
+      "remote_head": null,
+      "remote_commit_at": null,
+      "previous_checked_commit": null,
+      "working_tree_changes": 0,
+      "review_state": "Remote has no branch refs",
+      "last_upstream_commit_at": null,
+      "changed_since_previous_check": null,
+      "reviewed": true,
+      "adapted": false,
+      "integrated": false,
+      "tested": false,
+      "review_notes": "documentation audit of local snapshot"
+    }
+  }
+}
