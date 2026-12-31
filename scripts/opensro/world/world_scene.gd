@@ -54,7 +54,7 @@ var _last_move_msg: String = "idle"
 # Camera orbit/zoom
 var _cam_yaw: float = 0.6
 var _cam_pitch: float = -0.45
-var _cam_dist: float = 16.0
+var _cam_dist: float = 9.0
 var _dragging_cam: bool = false
 var _drag_touch_idx: int = -1
 var _drag_start_pos: Vector2 = Vector2.ZERO
@@ -252,20 +252,6 @@ func _build_hud() -> void:
 	joy_panel.add_child(knob)
 	_joy_knob = knob
 
-	var hint := Label.new()
-	hint.anchor_left = 1.0
-	hint.anchor_right = 1.0
-	hint.anchor_top = 1.0
-	hint.anchor_bottom = 1.0
-	hint.offset_left = -330
-	hint.offset_right = -16
-	hint.offset_top = -42
-	hint.offset_bottom = -12
-	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	hint.add_theme_font_size_override("font_size", 11)
-	hint.add_theme_color_override("font_color", Color(0.85, 0.82, 0.75, 0.8))
-	hint.text = "Stick/WASD: Walk · Tap ground: Move · Drag: Orbit"
-	root.add_child(hint)
 
 
 func _on_region_ready(rid: int, node: Node3D, meta: Dictionary) -> void:
