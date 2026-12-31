@@ -14,6 +14,8 @@ var _panel := ""
 var _terrain: Texture2D
 var _chat_edit: LineEdit
 var _chat_lines: Array[String] = []
+var _npc_name := ""
+var _close_panel: Button
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -35,6 +37,12 @@ func _ready() -> void:
 	_chat_edit.visible = false
 	_chat_edit.text_submitted.connect(_submit_chat)
 	_blocker.add_child(_chat_edit)
+	_close_panel = Button.new()
+	_close_panel.text = "×"
+	_close_panel.position = Vector2(291, 5)*SCALE
+	_close_panel.size = Vector2(24, 24)*SCALE
+	_close_panel.pressed.connect(_close_window)
+	_blocker.add_child(_close_panel)
 	for key in ["character","inventory","skill","chat"]:
 		var button := TextureButton.new()
 		var art_key := "main_sysbutton_" + str(key)
@@ -89,6 +97,19 @@ func _toggle(key: String) -> void:
 	_blocker.visible = not _panel.is_empty()
 	_chat_edit.visible = _panel == "chat"
 	if _chat_edit.visible: _chat_edit.grab_focus()
+	queue_redraw()
+
+func _close_window() -> void:
+	_panel = ""
+	_blocker.visible = false
+	_chat_edit.visible = false
+	queue_redraw()
+
+func show_npc(npc_name: String) -> void:
+	_npc_name = npc_name
+	_panel = "npc"
+	_blocker.visible = true
+	_chat_edit.visible = false
 	queue_redraw()
 
 func _submit_chat(text: String) -> void:
@@ -185,6 +206,7 @@ func _draw() -> void:
 					lines.append(str(item.get("name",item.get("codename",item.get("refItemId","Item")))))
 			if lines.size() == 1: lines.append("No equipment data received.")
 		"skill": lines = ["Skill data unavailable in this session."]
+		"npc": lines = [_npc_name, "NPC selected"]
 		"chat":
 			lines = _chat_lines.duplicate()
 			if lines.is_empty(): lines.append("All chat")

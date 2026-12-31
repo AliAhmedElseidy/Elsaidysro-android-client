@@ -19,6 +19,7 @@ signal chat_received(line: Dictionary)
 signal entity_spawned(row: Dictionary)
 signal entity_moved(row: Dictionary, correction: bool)
 signal entity_despawned(gid: int)
+signal npc_selected(result: Dictionary)
 signal world_frame_received(opcode: int, byte_len: int)
 signal bye_received(reason_code: int, reason_name: String)
 
@@ -128,6 +129,13 @@ func send_steer_heading(heading_word: int) -> Error:
 	b.encode_u16(0, clampi(heading_word, 0, 65535))
 	return _ws.send(OpenSROCodec.encode_frame(OpenSROConstants.OP_STEER_REQ, b), WebSocketPeer.WRITE_MODE_BINARY)
 
+
+func select_npc(gid: int) -> Error:
+	if not is_socket_open() or not _welcomed or gid <= 0: return ERR_UNAVAILABLE
+	var payload := PackedByteArray()
+	payload.resize(4)
+	payload.encode_u32(0, gid)
+	return _ws.send(OpenSROCodec.encode_frame(0x745A, payload), WebSocketPeer.WRITE_MODE_BINARY)
 
 func send_all_chat(text: String) -> Error:
 	if not is_socket_open() or not _welcomed or not _pending_chat.is_empty(): return ERR_UNAVAILABLE
@@ -295,6 +303,12 @@ func _handle_binary_frame(raw: PackedByteArray) -> void:
 				movement_receipt_received.emit(receipt)
 			elif logger != null:
 				logger.warn("WS", "Bad OP_PREDICTED_MOVE_RESULT: %s" % str(receipt.get("error", "")))
+
+		0xB45A:
+			if payload.size() == 11 and payload.decode_u8(0) == 1 and payload.decode_u8(5) == 0:
+				npc_selected.emit({"gid":payload.decode_u32(1), "flags":payload.decode_u32(6)})
+			elif payload.size() == 2 and payload.decode_u8(0) == 2:
+				npc_selected.emit({"error":payload.decode_u8(1)})
 
 		0x30D7:
 			var row := OpenSROCodec.decode_entity_position(payload, "spawn")

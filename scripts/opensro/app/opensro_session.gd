@@ -30,6 +30,7 @@ signal chat_received(line: Dictionary)
 signal entity_spawned(row: Dictionary)
 signal entity_moved(row: Dictionary, correction: bool)
 signal entity_despawned(gid: int)
+signal npc_selected(result: Dictionary)
 
 var logger: OpenSROLogger
 var http: OpenSROHttpClient
@@ -80,6 +81,7 @@ func _ready() -> void:
 	ws.entity_spawned.connect(func(v): entity_spawned.emit(v))
 	ws.entity_moved.connect(func(v, c): entity_moved.emit(v, c))
 	ws.entity_despawned.connect(func(v): entity_despawned.emit(v))
+	ws.npc_selected.connect(func(v): npc_selected.emit(v))
 	ws.bye_received.connect(_on_ws_bye)
 	ws.socket_closed.connect(_on_ws_closed)
 	ws.socket_error.connect(_on_ws_error)

@@ -119,6 +119,7 @@ func _ready() -> void:
 		session.entity_spawned.connect(_npcs.spawn)
 		session.entity_moved.connect(_npcs.move)
 		session.entity_despawned.connect(_npcs.remove)
+		session.npc_selected.connect(_on_npc_selected)
 
 	_region_loader = OpenSRORegionLoader.new()
 	if session != null:
@@ -368,6 +369,10 @@ func _reset_joystick() -> void:
 func _try_tap_move(screen_pos: Vector2) -> void:
 	if _camera == null:
 		return
+	var npc := _npcs.pick(_camera, screen_pos) if _npcs != null else 0
+	if npc != 0:
+		if session != null and not preview_mode: session.ws.select_npc(npc)
+		return
 	var origin := _camera.project_ray_origin(screen_pos)
 	var dir := _camera.project_ray_normal(screen_pos)
 	var space := get_world_3d().direct_space_state
@@ -489,6 +494,15 @@ func _update_camera_transform() -> void:
 	_camera_pivot.rotation = Vector3(_cam_pitch, _cam_yaw, 0.0)
 	_camera.position = Vector3(0.0, 0.0, _cam_dist)
 
+
+func _on_npc_selected(result: Dictionary) -> void:
+	if _game_hud == null: return
+	if result.has("error"):
+		_game_hud.add_chat({"sender":"System","text":"NPC selection refused"})
+		return
+	var gid := int(result.get("gid",0))
+	var npc_name := _npcs.actor_name(gid)
+	if not npc_name.is_empty(): _game_hud.show_npc(npc_name)
 
 func _send_chat(text: String) -> void:
 	if session == null or preview_mode or session.ws.send_all_chat(text) != OK:

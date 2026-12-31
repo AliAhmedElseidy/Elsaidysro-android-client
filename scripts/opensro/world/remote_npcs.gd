@@ -56,6 +56,24 @@ func move(row: Dictionary, correction: bool) -> void:
 	_actors[id]["row"] = row
 	_update_target(id, correction)
 
+func pick(camera: Camera3D, screen: Vector2) -> int:
+	var best := 48.0
+	var selected := 0
+	for id in _actors:
+		var actor: Node3D = _actors[id]["node"]
+		if not actor.visible or camera.is_position_behind(actor.global_position): continue
+		var point := camera.unproject_position(actor.global_position + Vector3.UP * 1.0)
+		var distance := point.distance_to(screen)
+		if distance < best:
+			best = distance
+			selected = int(id)
+	return selected
+
+func actor_name(id: int) -> String:
+	if not _actors.has(id): return ""
+	var row: Dictionary = _actors[id]["row"]
+	return str(row.get("name", _catalog.get(str(row.get("ref",0)), {}).get("code","")))
+
 func remove(id: int) -> void:
 	if _actors.has(id):
 		(_actors[id]["node"] as Node).queue_free()
