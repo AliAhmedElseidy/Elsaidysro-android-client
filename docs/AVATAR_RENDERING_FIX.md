@@ -65,8 +65,30 @@ The surface heuristic can select low overhead scenery and cannot represent
 stacked walkable levels or surfaces more than 3 units above terrain. Test
 additional locations before treating it as a general collision solution.
 
-## Device verification
+## Samsung A16 verification
 
-Pending the isolated Android development test. No production server, account
-data, original installed APK or legacy project was changed. No release APK is
-published.
+ADB identified Samsung SM-A165F, serial RK8Y10222SL. A separate debug package
+`org.elsaidy.opensro.avatarprobe` was installed with version 0.6.0. Its installed
+base APK SHA-256 matched the local debug export
+`e4203f8600ca469d943c372d779e909dbcfc80200ba9c8b4c563231fb6ee95e`.
+A second isolated visual-test package, `org.elsaidy.opensro.avatarvisual`,
+was installed with the updated cache cleanup and the offline world probe.
+The app assets were copied to the development packages. Neither replaced
+the original app.
+
+The device reported `showing=true`, `inputRestricted=true` and
+`deviceLocked=1` during the attempted test. The user was asked to unlock it.
+No successful Android world frame or live login was observed in this test.
+The local screenshots above are the visual evidence currently available.
+The live debug package was exported just before the cache cleanup, which
+only clears prior region caches. The offline visual package includes it.
+
+No production server, account data, original installed APK or legacy project
+was changed. No release APK was published.
+
+## Next implementation task
+
+Replace the height heuristic with authored walkable collision data, and
+verify it against a live A16 character across raised surfaces and stacked
+levels. First complete the pending unlocked-device visual check.
+
