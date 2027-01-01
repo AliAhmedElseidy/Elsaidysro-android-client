@@ -4,6 +4,49 @@ const Catalog := preload("res://scripts/opensro/assets/asset_catalog.gd")
 static var _objects: Dictionary = {}
 static var _meshes: Dictionary = {}
 static var _materials: Dictionary = {}
+const SURFACE_CELL := 16.0
+const MAX_SURFACE_RISE := 3.0
+static var _surface_cells: Dictionary = {}
+static var _surface_faces: Dictionary = {}
+
+# Index scenery in world space so height queries only inspect nearby meshes.
+static func _index_surface(cells: Dictionary, mesh: Mesh, transform: Transform3D) -> void:
+	var bounds: AABB = transform * mesh.get_aabb()
+	var entry := {"mesh":mesh, "inverse":transform.affine_inverse(), "transform":transform, "bounds":bounds}
+	var lo := Vector2i(floori(bounds.position.x / SURFACE_CELL), floori(bounds.position.z / SURFACE_CELL))
+	var hi := Vector2i(floori(bounds.end.x / SURFACE_CELL), floori(bounds.end.z / SURFACE_CELL))
+	for z in range(lo.y, hi.y + 1):
+		for x in range(lo.x, hi.x + 1):
+			var key := Vector2i(x, z)
+			if not cells.has(key): cells[key] = []
+			cells[key].append(entry)
+
+static func surface_height(region_id: int, x: float, z: float, terrain_y: float) -> float:
+	var cells: Dictionary = _surface_cells.get(region_id, {})
+	var key := Vector2i(floori(x / SURFACE_CELL), floori(z / SURFACE_CELL))
+	var start := Vector3(x, terrain_y + MAX_SURFACE_RISE, z)
+	var end := Vector3(x, terrain_y - 0.05, z)
+	var result := terrain_y
+	for entry: Dictionary in cells.get(key, []):
+		var bounds: AABB = entry.bounds
+		if bounds.intersects_segment(start, end) == null: continue
+		var mesh: Mesh = entry.mesh
+		var mesh_id := mesh.get_instance_id()
+		if not _surface_faces.has(mesh_id):
+			_surface_faces[mesh_id] = {"mesh":mesh, "faces":mesh.get_faces()}
+		var faces: PackedVector3Array = _surface_faces[mesh_id].faces
+		var inv: Transform3D = entry.inverse
+		var transform: Transform3D = entry.transform
+		var a: Vector3 = inv * start
+		var b: Vector3 = inv * end
+		for i in range(0, faces.size() - 2, 3):
+			var normal := (faces[i+1] - faces[i]).cross(faces[i+2] - faces[i]).normalized()
+			if (transform.basis.inverse().transposed() * normal).normalized().y < 0.7: continue
+			var hit: Variant = Geometry3D.segment_intersects_triangle(a, b, faces[i], faces[i+1], faces[i+2])
+			if hit != null:
+				var point: Vector3 = transform * (hit as Vector3)
+				result = maxf(result, point.y)
+	return result
 
 static func _resources() -> bool:
 	if not _objects.is_empty(): return true
@@ -68,6 +111,11 @@ static func _mesh_data(m: Dictionary, material: Dictionary) -> Mesh:
 	return mesh
 
 static func scenery(parent: Node3D, bundle: Dictionary, id: int) -> int:
+	# Only one outdoor region is active at a time.
+	_surface_cells.clear()
+	_surface_faces.clear()
+	var surface_cells: Dictionary = {}
+	_surface_cells[id] = surface_cells
 	if not _resources(): return 0
 	var templates: Dictionary = {}
 	var batches: Dictionary = {}
@@ -102,6 +150,11 @@ static func scenery(parent: Node3D, bundle: Dictionary, id: int) -> int:
 				batches[key].transforms.append(transform)
 			count += 1
 	for batch: Dictionary in batches.values():
+		var indexed: Dictionary = {}
+		for transform: Transform3D in batch.transforms:
+			if not indexed.has(transform):
+				_index_surface(surface_cells, batch.mesh, transform)
+				indexed[transform] = true
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = batch.mesh

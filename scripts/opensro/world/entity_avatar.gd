@@ -28,7 +28,13 @@ func _init(display_name: String = "Player", level: int = 1, is_local: bool = tru
 func set_model(codename: String) -> bool:
 	if OpenSROAssets.is_mounted():
 		var catalog := preload("res://scripts/opensro/assets/asset_catalog.gd")
-		var model := OpenSROAssets.model(catalog.character(codename))
+		var path: String = catalog.character(codename)
+		if path.is_empty():
+			if OS.is_debug_build(): push_warning("Avatar catalog lookup failed for " + codename)
+			return false
+		var model := OpenSROAssets.model(path)
+		if model == null and OS.is_debug_build():
+			push_warning("Avatar GLB load failed: " + path)
 		if model == null: return false
 		model.scale = Vector3.ONE * OpenSROConstants.WORLD_TO_GODOT
 		add_child(model)
@@ -36,6 +42,12 @@ func set_model(codename: String) -> bool:
 		_body = _find_skeleton(model)
 		_animation = _find_animation(model)
 		_play_state()
+		if OS.is_debug_build():
+			var stats := {"meshes":0, "skins":0, "surfaces":0}
+			_model_stats(model, stats)
+			print("Avatar model=", path, " stats=", stats,
+				" bones=", _body.get_bone_count() if _body != null else 0,
+				" animation=", _animation != null)
 		return _body != null
 	var file := FileAccess.open(ROOT + "characters.json", FileAccess.READ)
 	if file == null: return false
@@ -53,6 +65,15 @@ func set_model(codename: String) -> bool:
 	_animation = _find_animation(model)
 	_play_state()
 	return true
+
+func _model_stats(node: Node, stats: Dictionary) -> void:
+	if node is MeshInstance3D:
+		var mesh_node := node as MeshInstance3D
+		stats.meshes += 1
+		if mesh_node.skin != null: stats.skins += 1
+		if mesh_node.mesh != null: stats.surfaces += mesh_node.mesh.get_surface_count()
+	for child in node.get_children():
+		_model_stats(child, stats)
 
 func _find_skeleton(node: Node) -> Skeleton3D:
 	if node is Skeleton3D: return node as Skeleton3D
@@ -112,6 +133,11 @@ func set_equipment(items: Array, codename: String) -> void:
 	for mesh in base_children:
 		_hide_covered(mesh, hidden)
 	_sync_equipment()
+	if OS.is_debug_build():
+		var matched := 0
+		for item: Dictionary in _equipment:
+			matched += (item.pairs as Array).size()
+		print("Avatar equipment parts=", _equipment.size(), " matched_bones=", matched)
 
 func _hide_covered(node: Node, hidden: Dictionary) -> void:
 	if node is MeshInstance3D and str(node.name).begins_with("prim"):

@@ -125,17 +125,24 @@ func texture(path: String) -> Texture2D:
 	_textures[path] = tex
 	return tex
 
+func _model_failed(path: String, stage: String, error: int = OK) -> Node:
+	if OS.is_debug_build():
+		push_warning("OpenSRO model stage=%s error=%d path=%s" % [stage, error, path])
+	return null
+
 func model(path: String) -> Node:
 	var raw := read_bytes(path)
-	if raw.size() < 28 or raw.slice(0,4).get_string_from_ascii() != "glTF": return null
+	if raw.size() < 28 or raw.slice(0,4).get_string_from_ascii() != "glTF":
+		return _model_failed(path, "GLB lookup or header")
 	# OpenSRO GLBs can embed NTX textures. Convert those to PNG for GLTFDocument.
 	var json_len := raw.decode_u32(12)
-	if json_len < 2 or 20 + json_len + 8 > raw.size(): return null
+	if json_len < 2 or 20 + json_len + 8 > raw.size():
+		return _model_failed(path, "JSON length")
 	var doc: Variant = JSON.parse_string(raw.slice(20,20+json_len).get_string_from_utf8())
-	if not doc is Dictionary: return null
+	if not doc is Dictionary: return _model_failed(path, "JSON parse")
 	var bin_start := 20 + json_len
 	var bin_len := raw.decode_u32(bin_start)
-	if bin_start + 8 + bin_len > raw.size(): return null
+	if bin_start + 8 + bin_len > raw.size(): return _model_failed(path, "BIN length")
 	var bin := raw.slice(bin_start+8, bin_start+8+bin_len)
 	for image: Dictionary in doc.get("images", []):
 		if image.get("mimeType") != "application/x-sro-texture": continue
@@ -166,8 +173,11 @@ func model(path: String) -> Node:
 	glb.append_array(chunk); glb.append_array(bin)
 	var state := GLTFState.new()
 	var reader := GLTFDocument.new()
-	if reader.append_from_buffer(glb, "", state) != OK: return null
-	return reader.generate_scene(state)
+	var err := reader.append_from_buffer(glb, "", state)
+	if err != OK: return _model_failed(path, "GLTF append", err)
+	var scene := reader.generate_scene(state)
+	if scene == null: return _model_failed(path, "GLTF scene")
+	return scene
 
 func audio(path: String) -> AudioStream:
 	var bytes := read_bytes(path)

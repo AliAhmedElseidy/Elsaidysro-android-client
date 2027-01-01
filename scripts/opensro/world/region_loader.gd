@@ -1,6 +1,8 @@
 class_name OpenSRORegionLoader
 extends Node
 
+const ScenerySurface := preload("res://scripts/opensro/world/native_region.gd")
+
 ## Runtime OpenSRO v1.150 region catalog & heightfield terrain loader.
 ## Fetches real v1.150 terrain heightmaps directly from https://sro.elsaidy.org/assets/world/...
 ## Zero proprietary assets are bundled or committed to git. Cached locally in user://cache/regions/.
@@ -161,7 +163,12 @@ func sample_height_sro(region_id: int, local_x: float, local_z: float) -> float:
 	var h11 := grid[(iz + 1) * FULL_VERTS_AXIS + ix + 1]
 	var h0 := lerpf(h00, h10, tx)
 	var h1 := lerpf(h01, h11, tx)
-	return lerpf(h0, h1, tz)
+	var terrain_y := lerpf(h0, h1, tz)
+	if OpenSROAssets.is_mounted():
+		var scale_factor := OpenSROConstants.WORLD_TO_GODOT
+		return ScenerySurface.surface_height(region_id, local_x * scale_factor,
+			local_z * scale_factor, terrain_y * scale_factor) / scale_factor
+	return terrain_y
 
 
 func _build_terrain_node(region_id: int, bundle: Dictionary) -> Dictionary:
