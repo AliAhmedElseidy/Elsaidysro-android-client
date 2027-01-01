@@ -70,3 +70,7 @@ This review could not rerun the avatar probe: `tests/assets/avatar_rendering.tsc
 - `scripts/update_guard.gd`, `scripts/boot/boot.gd`
 - `tests/assets/avatar_rendering.gd`, `tests/assets/avatar_rendering.tscn`, `tests/assets/avatar_world_probe.gd`, `tests/assets/avatar_world_probe.tscn`
 - Prior evidence: `docs/AVATAR_RENDERING_FIX.md`, `docs/evidence/avatar-world-before.png`, `docs/evidence/avatar-world-after.png`
+
+## Follow-up: exact character-selection source check
+
+On 2027-01-01, the authorized VPS archive labeled JOBSRO-PC-1.1.4 was inspected read only. Its ZIP SHA-256 is `4c35c3e1a06084f2d36debb557be29c82a8dbb38b8b96770feedf71191c7377c`; its extracted PCK SHA-256 is `6263a63d9f92c98b154f2e2f848aa6ba63e3688b82ab8708621af639ff909ffd`. The PCK index lists eight zone families and no `charsel_select` files or `tiles_charsel_select.png`. It lists imported prop scenes and `.glb.import` metadata, but not source GLBs. The vSRO 1.188-derived prop GLBs previously committed on the task branch were removed from its worktree because exact JOBSRO equivalence was not proven. Recovery remains blocked on the complete original zone package and verifiable prop sources; details and missing inputs are in [`CHAR_SELECTION_ASSET_RECOVERY.md`](CHAR_SELECTION_ASSET_RECOVERY.md).

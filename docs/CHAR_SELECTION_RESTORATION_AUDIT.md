@@ -8,7 +8,7 @@ Godot: `4.7.2.stable.official.ed1daf0bf`
 
 ## Outcome
 
-Implementation is blocked by missing original stage assets. No character selection code or asset was changed. Reusing the existing OpenSRO roster models with a different environment would not restore the original JOBSRO scene faithfully, so the task branch records the audit instead of shipping an altered presentation.
+Implementation is blocked by missing original stage assets. The exact JOBSRO-PC-1.1.4 archive was subsequently found and its PCK index inspected on the authorized VPS; it does not contain the `charsel_select` zone or selection terrain tile. Four earlier GLBs from a vSRO 1.188 extraction were removed from the task branch worktree because filename correspondence did not verify them against JOBSRO-PC-1.1.4. See [CHAR_SELECTION_ASSET_RECOVERY.md](CHAR_SELECTION_ASSET_RECOVERY.md) for exact checksums and scope.
 
 ## Repository and safety checks
 
@@ -33,13 +33,13 @@ The JOBSRO source still has its selection flow and stage scripts:
 | Dependency | JOBSRO reference | OpenSRO checkout | Result |
 | --- | --- | --- | --- |
 | Original selection terrain | `zones/charsel_select/heights.bin` | Missing | Required by the legacy flow's explicit gate and stage ground sampling |
-| Original stage props | `assets/charsel/box.glb`, `interface_idol_europe.glb`, `interface_idol_china.glb`, `interface_lizard.glb` | Missing | Optional in the old script at runtime, but required to match its composed stage |
+| Original stage props | `assets/charsel/box.glb`, `interface_idol_europe.glb`, `interface_idol_china.glb`, `interface_lizard.glb` | Source GLBs absent from the JOBSRO-PC-1.1.4 PCK index; vSRO-derived candidates removed | PCK lists some imported scene resources and `.glb.import` metadata, but no candidate-to-JOBSRO geometry equivalence has been established |
 | Original character assembly code | Legacy scripts listed above | Present | Not connected to the active OpenSRO lobby |
 | OpenSRO character GLBs and equipment | N/A | `generated/jangan/characters.json`, character GLBs, equipment GLBs; runtime SROPACK2 catalog also supports character/equipment lookup | Available for current OpenSRO avatars, but do not provide the missing original zone or props |
 | OpenSRO lobby roster | N/A | `scripts/opensro/ui/main.gd` and `OpenSROSession` | Protocol 35 roster flow currently renders text buttons and selected-character details |
 | OpenSRO world avatar | N/A | `scripts/opensro/world/entity_avatar.gd` and existing avatar fix | Existing behavior retained at audit base |
 
-Searches of both project trees and Git histories found no copies of the missing zone or prop files. The OpenSRO asset store mounts verified SROPACK2 content under `/assets/`; its checked manifest has no declared legacy `res://zones/charsel_select` or `res://assets/charsel` files. The current generated Jangan models are real assets and can support an OpenSRO character preview, but using them against a substitute background would not reproduce the original stage.
+The exact-version VPS PCK index contains no `res://zones/charsel_select/` paths and no `res://assets/terrain/tiles_charsel_select.png`. It does list only the eight zone families recorded in the recovery document. Thus the verified source artifact itself lacks the required zone package. The four previously committed GLBs originated in vSRO 1.188 and were removed from the current branch worktree because their JOBSRO identity is unproven. Reusing them or other OpenSRO models against a substitute environment would not establish a faithful restoration.
 
 ## Safe recovery path
 
