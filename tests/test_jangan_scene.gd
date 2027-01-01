@@ -10,12 +10,25 @@ func check(ok: bool, message: String) -> void:
 func run() -> void:
 	var world := OpenSROWorldScene.new()
 	world.configure(null, {"regionId":0x62a8, "x":900, "z":900,
-		"modelCodename":"CHAR_CH_MAN_ADVENTURER", "items":[{"refObjId":395},{"refObjId":71}]}, true)
+		"modelCodename":"CHAR_CH_MAN_ADVENTURER", "name":"HUD Probe", "level":42,
+		"hp":123, "maxHp":456, "mp":789, "maxMp":987,
+		"items":[{"refObjId":395},{"refObjId":71}]}, true)
 	get_tree().root.add_child(world)
 	await get_tree().process_frame
 	check(world._has_real_terrain, "native terrain loaded")
+	check(world._player._model != null and world._player._body != null,
+		"player GLB and skeleton attached in the world")
+	check(world._player._animation != null, "player animation player attached in the world")
 	check(world._player._equipment.size() == 2, "equipment attached")
 	check(world._game_hud != null, "HUD created")
+	check(world._original_top_hud != null, "original JOBSRO top HUD created")
+	check(world._original_top_hud.get("cname") == "HUD Probe" and world._original_top_hud.get("level") == 42,
+		"original top HUD receives player identity")
+	check(world._original_top_hud.get("hp") == 123.0 and world._original_top_hud.get("mp") == 789.0,
+		"original top HUD receives current vitals")
+	world._on_vitals({"base":true, "maxHp":654, "maxMp":876})
+	check(world._original_top_hud.get("max_hp") == 654.0 and world._original_top_hud.get("max_mp") == 876.0,
+		"original top HUD refreshes maximum vitals")
 	var packet := PackedByteArray()
 	packet.resize(24)
 	packet.encode_u32(0, 2023)

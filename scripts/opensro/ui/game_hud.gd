@@ -21,6 +21,7 @@ var _npc_name := ""
 var _close_panel: Button
 var _inventory_list: ItemList
 var _inventory_cache: Array = []
+var player_frame_external := false
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -185,15 +186,16 @@ func _draw() -> void:
 	var s := SCALE
 	if not str(state.get("status","")).is_empty():
 		_text(Vector2(24,150), str(state["status"]), 16, Color(1,0.75,0.35))
-	draw_rect(Rect2(10,10,205*s,62*s), Color(0.07,0.06,0.045,0.78))
-	_piece("pmi_face", Rect2(16,15,48*s,48*s))
-	_text(Vector2(72*s, 20*s), "%s  Lv.%d" % [state.get("name",""), int(state.get("level",1))], 16)
-	_gauge("pmi_hp",Rect2(72*s,24*s,124*s,12*s),float(state.get("hp",0)),float(state.get("maxHp",1)))
-	_gauge("pmi_mp",Rect2(72*s,41*s,124*s,12*s),float(state.get("mp",0)),float(state.get("maxMp",1)))
-	_text(Vector2(74*s,34*s),"%d / %d" % [state.get("hp",0),state.get("maxHp",1)], 13)
-	_text(Vector2(74*s,51*s),"%d / %d" % [state.get("mp",0),state.get("maxMp",1)], 13)
-	if float(state.get("expPercent", -1)) >= 0:
-		_text(Vector2(72*s,68*s), "EXP %.2f%%" % float(state["expPercent"]), 13)
+	if not player_frame_external:
+		draw_rect(Rect2(10,10,205*s,62*s), Color(0.07,0.06,0.045,0.78))
+		_piece("pmi_face", Rect2(16,15,48*s,48*s))
+		_text(Vector2(72*s, 20*s), "%s  Lv.%d" % [state.get("name",""), int(state.get("level",1))], 16)
+		_gauge("pmi_hp",Rect2(72,24,124*s,12*s),float(state.get("hp",0)),float(state.get("maxHp",1)))
+		_gauge("pmi_mp",Rect2(72,41,124*s,12*s),float(state.get("mp",0)),float(state.get("maxMp",1)))
+		_text(Vector2(74*s,34*s),"%d / %d" % [state.get("hp",0),state.get("maxHp",1)], 13)
+		_text(Vector2(74*s,51*s),"%d / %d" % [state.get("mp",0),state.get("maxMp",1)], 13)
+		if float(state.get("expPercent", -1)) >= 0:
+			_text(Vector2(72*s,68*s), "EXP %.2f%%" % float(state["expPercent"]), 13)
 	var map_origin := Vector2(size.x - 140*s - 12,12)
 	if _terrain != null:
 		var x := clampf(float(state.get("x",960))/1920.0,0,1)

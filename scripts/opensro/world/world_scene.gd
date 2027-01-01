@@ -72,6 +72,7 @@ var _joy_base: Control = null
 # HUD nodes
 var _npcs: OpenSRORemoteNPCs
 var _game_hud: OpenSROGameHUD
+var _original_top_hud: Control
 var _model_items: Array = []
 var _inventory: Array = []
 var _exp_percent := -1.0
@@ -222,7 +223,15 @@ func _build_hud() -> void:
 	_game_hud = OpenSROGameHUD.new()
 	root.add_child(_game_hud)
 	_game_hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_game_hud.player_frame_external = true
 	_game_hud.chat_submitted.connect(_send_chat)
+	# Reuse the JOBSRO top frame in the OpenSRO world and feed it this scene's
+	# server-derived player state. Other game HUD interactions stay in GameHUD.
+	var top_hud_script := load("res://scripts/ui/top_hud.gd")
+	if top_hud_script != null:
+		_original_top_hud = top_hud_script.new() as Control
+		_original_top_hud.name = "OriginalTopHud"
+		root.add_child(_original_top_hud)
 	# Session controls remain separate from the original game interface.
 	var controls := HBoxContainer.new()
 	controls.position = Vector2(350, 12)
@@ -562,10 +571,19 @@ func _on_native_movement(mv: Dictionary) -> void:
 
 
 func _update_hud() -> void:
-	if _game_hud == null: return
-	_game_hud.update_state({"name": _char_name, "level": _char_level,
+	var state := {"name": _char_name, "level": _char_level,
 		"hp": _hp, "maxHp": _max_hp, "mp": _mp, "maxMp": _max_mp,
 		"regionId": _region_id, "x": _sro_x, "z": _sro_z,
 		"modelCodename": _model_codename, "items": _model_items, "inventory": _inventory,
 		"expPercent": _exp_percent,
-		"status": ("Offline preview" if preview_mode else "") if _has_real_terrain else _terrain_status})
+		"status": ("Offline preview" if preview_mode else "") if _has_real_terrain else _terrain_status}
+	if _game_hud != null:
+		_game_hud.update_state(state)
+	if _original_top_hud != null:
+		_original_top_hud.set("cname", _char_name)
+		_original_top_hud.set("level", _char_level)
+		_original_top_hud.set("hp", float(_hp))
+		_original_top_hud.set("max_hp", float(_max_hp))
+		_original_top_hud.set("mp", float(_mp))
+		_original_top_hud.set("max_mp", float(_max_mp))
+		_original_top_hud.queue_redraw()
