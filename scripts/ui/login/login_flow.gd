@@ -695,6 +695,10 @@ func _p20h_ok() -> bool:
 	return m is Dictionary and bool(m.get("ok", false))
 
 func _p20h_gate(where: String) -> void :
+	# The OpenSRO adapter uses Protocol 35 auth and does not use the legacy
+	# JOBSRO updater. Keep this path from loading its updater screen/parser.
+	if net != null and str(net.PROTO) == OpenSROConstants.RELEASE_PROTOCOL_VERSION:
+		return
 	if _p20h_ok():
 		return
 	_step("update check at %s (start-up check %s)" % [where, str(Engine.get_meta(&"jobsro_update_check", {}))])

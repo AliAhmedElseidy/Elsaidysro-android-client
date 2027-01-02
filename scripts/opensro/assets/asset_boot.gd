@@ -4,7 +4,7 @@ extends Control
 
 const Paths := preload("res://scripts/opensro/assets/asset_paths.gd")
 const Downloader := preload("res://scripts/boot/content6.gd")
-const LOBBY := "res://scripts/opensro/ui/main.tscn"
+const LOBBY := "res://scenes/main.tscn"
 var _worker: Node
 var _thread := Thread.new()
 var _manifest: Dictionary
