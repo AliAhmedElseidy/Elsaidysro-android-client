@@ -1,5 +1,7 @@
 extends Node
 
+const ZoneInitAdapter = preload("res://scripts/jobsro_zone_init_adapter.gd")
+
 
 
 
@@ -2771,25 +2773,16 @@ func _opensro_handle_frame(raw: PackedByteArray) -> void:
 			opensro_level_cap = mini(OpenSROConstants.MAX_LEVEL, int(dto.get("levelCap", OpenSROConstants.MAX_LEVEL)))
 			in_world = true
 			self_name = str(ch.get("name", opensro_char_name))
-			var z_init: = {
-				"zoneId": OpenSROConstants.region_hex(opensro_region_id),
-				"regionId": opensro_region_id,
-				"levelCap": opensro_level_cap,
-				"serverTime": Time.get_unix_time_from_system() * 1000.0,
-				"self": {
-					"id": opensro_local_gid,
-					"name": self_name,
-					"level": OpenSROConstants.clamp_level(int(ch.get("level", 1))),
-					"hp": int(dto.get("hp", 100)),
-					"maxHp": maxi(1, int(dto.get("maxHp", 100))),
-					"mp": int(dto.get("mp", 100)),
-					"maxMp": maxi(1, int(dto.get("maxMp", 100))),
-					"x": float(sp.get("x", 960.0)),
-					"y": float(sp.get("y", 0.0)),
-					"z": float(sp.get("z", 960.0)),
-					"speed": float(lpe.get("runSpeed", OpenSROConstants.DEFAULT_RUN_SPEED)),
-				},
-			}
+			var adapted: Dictionary = ZoneInitAdapter.adapt(dto)
+			if not bool(adapted.get("ok", false)):
+				in_world = false
+				frame.emit("err", {"error": "zone_init_adapter", "detail": str(adapted.get("error", "unknown"))})
+				status.emit("OpenSRO EnterWorld data cannot map to JOBSRO: " + str(adapted.get("error", "unknown")))
+				return
+			var z_init: Dictionary = adapted.data
+			z_init["levelCap"] = opensro_level_cap
+			z_init["serverTime"] = Time.get_unix_time_from_system() * 1000.0
+			z_init.self["speed"] = float(lpe.get("runSpeed", OpenSROConstants.DEFAULT_RUN_SPEED))
 			frame.emit("zone.init", z_init)
 			frame.emit("world.ready", {"zoneId": z_init["zoneId"], "resumed": false, "transfer": false})
 			frame.emit("world.activate", {"loadMs": 0})
